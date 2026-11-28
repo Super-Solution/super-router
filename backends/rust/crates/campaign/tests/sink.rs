@@ -22,7 +22,15 @@ fn principal(customer: &str) -> Principal {
 }
 
 fn grant(key: &str, amount: i64) -> Grant {
-    Grant { customer: "alice".into(), amount, kind: GrantKind::Promotion, expires_ms: None, key: key.into(), cause: Cause::CodeRedeemed }
+    Grant {
+        customer: "alice".into(),
+        amount,
+        kind: GrantKind::Promotion,
+        expires_ms: None,
+        key: key.into(),
+        cause: Cause::CodeRedeemed,
+        scope: None,
+    }
 }
 
 #[tokio::test]
@@ -36,4 +44,13 @@ async fn a_grant_funds_the_customer_once_per_key_and_converts_the_unit() {
     assert_eq!(total, 300_000_000, "30 units at ten million atoms each, funded once");
     assert!(sink.grant(&grant("campaign:redeem:1", 31)).await.is_err(), "the same key with another amount is refused");
     assert!(sink.grant(&grant("campaign:redeem:2", 0)).await.is_err());
+}
+
+#[tokio::test]
+async fn a_scoped_grant_is_refused_never_granted_unscoped() {
+    let store = Arc::new(MemoryStore::new(None));
+    let sink = DataStoreSink::new(store, "credit:test", 10_000_000, principal);
+    let mut g = grant("campaign:allowance:1", 30);
+    g.scope = Some(vec!["a-model".into()]);
+    assert!(sink.grant(&g).await.unwrap_err().0.contains("cannot limit a grant"));
 }

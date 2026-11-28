@@ -300,6 +300,7 @@ impl Campaigns {
                 expires_ms: None,
                 key: format!("campaign:rebate:{reference}"),
                 cause: Cause::ReferralRebate,
+                scope: None,
             })
             .await?;
         Ok(())

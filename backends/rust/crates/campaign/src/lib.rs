@@ -12,8 +12,11 @@
 //!   own history table, so it never touches the router's or the host's migrations.
 //! - Amounts are integers in the host's own unit; the sink converts to the router's atoms.
 //!
+//! - **Resets** (a plan's quota starting over) are periodic grants that expire with their period; see [`allowance`](Campaigns::start_allowance).
+//!
 //! The pure parts ([`codes`], [`rebate`], [`signals`]) read no clock and no database and share conformance data.
 
+mod allowance;
 pub mod codes;
 mod error;
 mod migrate;
