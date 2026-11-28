@@ -46,10 +46,26 @@ an amount, usable once or by up to N customers (each customer once per code), re
 optionally expire. The codes are returned **once**; only keyed hashes and the last four symbols are stored. Every
 redemption is audited. A customer who tries too many unknown codes, and a network that does, is locked out for a window.
 
+## Resets (a plan's quota starting over)
+
+The router cannot take a bucket back or move its expiry, so a reset is never an edit: a period's quota is a grant that
+**expires with its period**, and "starting over" is the next period's grant.
+
+- `start_allowance(customer, plan, amount, period_ms, scope, now)` grants period 0 now. `allowance_tick(now, limit)` is the
+  host's clock: it grants each period that has begun, once, from any number of instances; a period missed in an outage
+  is not made up (it would have expired).
+- `reset(.., Reset::Both)`: quota **and** time start over (a new period begins now).
+- `reset(.., Reset::Quota { amount, scope, request })`: only the quota; the refill expires when the current period does,
+  so time does not move. A `scope` (service names) is "reset only these models"; a `request` id makes a retry grant once.
+- `reset(.., Reset::Time)` is refused with the reason: moving the end of what is already granted needs a primitive in the
+  core.
+- A refill or restart is **on top of** what is left (nothing is taken back); a host that wants "back to exactly N" passes
+  the shortfall it computed from its own balance. `Grant.scope` carries the services; a sink that cannot limit a grant to
+  services must refuse it (`DataStoreSink` does).
+
 ## Not built
 
-- **Reset** (reset one model's usage; reset quota and time together; reset quota but not time) acts on router windows
-  and buckets. It needs one general admin primitive in the core first; see the decision record.
+- Resetting **time only**, and taking back an unspent remainder: both need a core primitive (expire or move a bucket).
 - Go, Python and TypeScript ports. The pure parts share `conformance/campaign.v1.json`.
 - A hosted API (super-router-cloud).
 

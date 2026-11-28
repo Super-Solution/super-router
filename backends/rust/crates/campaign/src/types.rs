@@ -251,3 +251,46 @@ pub struct Totals {
     pub redemptions: i64,
     pub redeemed_amount: i64,
 }
+
+/// A plan's quota that starts over every period (see [`crate::Campaigns::start_allowance`]).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, sqlx::FromRow)]
+#[serde(rename_all = "camelCase")]
+pub struct Allowance {
+    pub id: String,
+    pub customer: String,
+    pub plan: String,
+    /// Given at the start of each period, in the host's unit.
+    pub amount: i64,
+    pub period_ms: i64,
+    /// Services (models) the quota may be spent on; `None` for all.
+    pub scope: Option<Vec<String>>,
+    /// The start of period 0 of the current epoch.
+    pub anchor_ms: i64,
+    pub epoch: i32,
+    pub refills: i32,
+    /// `active` or `stopped`.
+    pub state: String,
+    pub created_at: i64,
+}
+
+/// What one [`crate::Campaigns::allowance_tick`] did.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct AllowanceTicked {
+    /// Periods granted this time.
+    pub granted: usize,
+    /// Periods whose grant failed this time; they stay ungranted and are tried again.
+    pub failed: usize,
+}
+
+/// The kinds of reset by hand.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Reset {
+    /// Quota **and** time start over: a new period begins now and its quota is granted.
+    Both,
+    /// Only the quota: a refill that expires when the current period does, so time does not move. `amount` defaults
+    /// to the plan's, `scope` to the plan's (a subset of services is "reset only these models"), and a `request` id
+    /// makes a retry grant once.
+    Quota { amount: Option<i64>, scope: Option<Vec<String>>, request: Option<String> },
+    /// Only time. Not possible without a primitive in the router's core; refused.
+    Time,
+}

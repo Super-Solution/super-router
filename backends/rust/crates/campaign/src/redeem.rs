@@ -212,6 +212,7 @@ impl Campaigns {
                 expires_ms,
                 key,
                 cause: Cause::CodeRedeemed,
+                scope: None,
             })
             .await?;
         tx.commit().await?;

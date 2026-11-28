@@ -26,6 +26,10 @@ impl GrantKind {
 pub enum Cause {
     ReferralRebate,
     CodeRedeemed,
+    /// A period of an allowance began (a plan's quota started over).
+    AllowancePeriod,
+    /// An allowance was reset by hand (quota refilled, or quota and time restarted).
+    AllowanceReset,
 }
 
 /// One grant. `key` is deterministic: the same fact always produces the same key.
@@ -39,6 +43,9 @@ pub struct Grant {
     pub expires_ms: Option<i64>,
     pub key: String,
     pub cause: Cause,
+    /// Services (models) the grant may be spent on; `None` for all. A sink that cannot scope a grant **must refuse**
+    /// one that has a scope, never grant it unscoped.
+    pub scope: Option<Vec<String>>,
 }
 
 /// A sink could not make the grant. Nothing the caller recorded is kept.
@@ -93,6 +100,9 @@ impl<D: super_router_router::DataStore + ?Sized + 'static> GrantSink for DataSto
         let atoms = i128::from(g.amount) * i128::from(self.atoms_per_unit);
         if atoms <= 0 {
             return Err(SinkError("a grant must be positive".into()));
+        }
+        if g.scope.is_some() {
+            return Err(SinkError("this sink cannot limit a grant to services".into()));
         }
         let p = (self.principal)(&g.customer);
         self.store
