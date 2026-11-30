@@ -1,6 +1,7 @@
 {
   "name": "@supersolutions/super-router-provider-openai",
   "version": "0.5.0",
+  "description": "OpenAI Responses text-streaming provider for SuperRouter.",
   "license": "Apache-2.0",
   "type": "module",
   "exports": {

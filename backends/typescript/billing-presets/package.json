@@ -1,6 +1,7 @@
 {
   "name": "@supersolutions/super-router-billing-presets",
   "version": "0.5.0",
+  "description": "Server-only billing presets for SuperRouter: preset validation, idempotent publishing and a customer billing BFF.",
   "type": "module",
   "exports": {
     ".": {

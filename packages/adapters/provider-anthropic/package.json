@@ -1,6 +1,7 @@
 {
   "name": "@supersolutions/super-router-provider-anthropic",
   "version": "0.5.0",
+  "description": "Anthropic Messages text-streaming provider for SuperRouter.",
   "license": "Apache-2.0",
   "type": "module",
   "exports": {
