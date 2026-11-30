@@ -350,7 +350,7 @@ export class EpayV1Payments implements PaymentAdapter {
     const params = new URLSearchParams(raw.toString());
     const data: Record<string, string> = {};
     for (const [k, v] of params) {
-      if (k in data) fail("duplicate_parameter");
+      if (Object.hasOwn(data, k)) fail("duplicate_parameter");
       data[k] = v;
     }
     if (

@@ -155,7 +155,8 @@ test("HTTP: a malformed %-escape or a NUL in a path id is a 400, never a 500", a
   try {
     server.listen(0, "127.0.0.1");
     await once(server, "listening");
-    const url = "http://127.0.0.1:" + (server.address() as { port: number }).port;
+    const url =
+      "http://127.0.0.1:" + (server.address() as { port: number }).port;
     for (const id of ["%zz", "%00", "%e0%a4%a", "ok"]) {
       const res = await fetch(url + "/v1/requests/" + id, {
         headers: { Authorization: "Bearer " + key },
