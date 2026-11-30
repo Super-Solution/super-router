@@ -44,6 +44,8 @@ const invocation = (name: string, edit?: (s: Json) => void) => {
 const o = (s: Json) => s.offerings[0];
 
 service("base");
+service("price as an array", (s) => (s.price = []));
+service("weights as an array", (s) => (s.weights = [1, 0, 0, 0]));
 service("defaults omitted", (s) => {
   delete s.required_labels;
   delete s.unknown_score;
@@ -120,6 +122,8 @@ const serviceMutations: Record<string, (s: Json) => unknown> = {
     (s.max_provider_cost = "1".repeat(31)),
   "cost scale zero": (s: Json) => (s.cost_scale = "0"),
   "cost scale as number": (s: Json) => (s.cost_scale = 10000),
+  "cost scale not digits": (s: Json) => (s.cost_scale = "none"),
+  "cost scale with a decimal point": (s: Json) => (s.cost_scale = "0.5"),
   "latency scale zero": (s: Json) => (s.latency_scale_ms = 0),
   "unknown score above one": (s: Json) => (s.unknown_score = 1.5),
   "unknown score null": (s: Json) => (s.unknown_score = null),
@@ -169,6 +173,10 @@ invocation("task", (i) => {
   i.input = { task: { kind: "image", prompt: "a cat" } };
   i.limits.max_usage = { images: 2 };
 });
+invocation("empty max usage is kept", (i) => (i.limits.max_usage = {}));
+invocation("input as an array", (i) => (i.input = []));
+invocation("limits as an array", (i) => (i.limits = []));
+invocation("limits as a list of its values", (i) => (i.limits = [32, 30000]));
 invocation("stream flag", (i) => (i.stream = true));
 invocation("long output and long timeout", (i) => {
   i.limits.max_output_tokens = 131072;

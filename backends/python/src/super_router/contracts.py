@@ -119,9 +119,10 @@ def _list(value: Any, low: int = 0, high: int = 10**9) -> list[Any]:
 
 
 def _task_kind(value: Any) -> str:
-    if value not in KIND_METER:
+    # A list or an object is not hashable: `in` on the dict would raise TypeError, not refuse.
+    if not isinstance(value, str) or value not in KIND_METER:
         raise _fail()
-    return str(value)
+    return value
 
 
 def _media_meters(value: Any) -> Json:

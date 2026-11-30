@@ -296,6 +296,20 @@ type Limits struct {
 	MaxCharge *ChargeLimit `json:"max_charge,omitempty"`
 }
 
+// MarshalJSON keeps an empty max_usage ({}), which is not the same request as none: the reference keeps it, and the
+// canonical form (the idempotency digest) has to agree. omitempty alone would drop an empty map.
+func (l Limits) MarshalJSON() ([]byte, error) {
+	type plain Limits
+	out := struct {
+		plain
+		MaxUsage *MeterLimits `json:"max_usage,omitempty"`
+	}{plain: plain(l)}
+	if l.MaxUsage != nil {
+		out.MaxUsage = &l.MaxUsage
+	}
+	return json.Marshal(out)
+}
+
 // MaxOutputTokens is the largest output one model call may be asked for: wide enough for today's long-output models
 // (128,000). MaxTimeoutMs is the longest a request may run, in milliseconds.
 const (

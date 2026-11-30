@@ -33,6 +33,48 @@ fn decode_tree(data: &[u8]) -> Option<Value> {
     (tree.is_object() && !has_null(&tree)).then_some(tree)
 }
 
+/// Where a document holds a nested object. `serde` fills a struct from a JSON array too (field by field, in order),
+/// which the reference refuses, so these are checked before decoding. `[]` walks the items of an array and `*` the
+/// values of an object.
+const SERVICE_OBJECTS: &[&str] = &[
+    "price",
+    "price.media.*",
+    "price.units.*",
+    "platform_price",
+    "platform_price.media.*",
+    "platform_price.units.*",
+    "weights",
+    "offerings.[]",
+    "offerings.[].price",
+    "offerings.[].price.media.*",
+    "offerings.[].price.units.*",
+    "offerings.[].quality_metadata",
+    "offerings.[].label_evidence",
+    "offerings.[].label_evidence.*",
+    "downgrade_policy",
+    "downgrade_policy.offerings.[]",
+    "downgrade_policy.offerings.[].price",
+    "downgrade_policy.offerings.[].price.media.*",
+    "downgrade_policy.offerings.[].price.units.*",
+    "downgrade_policy.offerings.[].quality_metadata",
+    "downgrade_policy.offerings.[].label_evidence",
+    "downgrade_policy.offerings.[].label_evidence.*",
+];
+const INVOCATION_OBJECTS: &[&str] =
+    &["input", "input.task", "limits", "limits.max_charge", "sampling", "cache", "response_format", "response_format.json_schema"];
+
+fn objects_where_expected(tree: &Value, paths: &[&str]) -> bool {
+    fn walk(v: &Value, rest: &[&str]) -> bool {
+        match rest.split_first() {
+            None => v.is_object(),
+            Some((&"[]", more)) => v.as_array().is_none_or(|items| items.iter().all(|e| walk(e, more))),
+            Some((&"*", more)) => v.as_object().is_none_or(|m| m.values().all(|e| walk(e, more))),
+            Some((key, more)) => v.as_object().is_none_or(|m| m.get(*key).is_none_or(|e| walk(e, more))),
+        }
+    }
+    paths.iter().all(|p| walk(tree, &p.split('.').collect::<Vec<_>>()))
+}
+
 fn has_null(v: &Value) -> bool {
     match v {
         Value::Null => true,
@@ -157,7 +199,7 @@ fn valid_service(s: &Service) -> bool {
 /// numbers, malformed ids or amounts, weights that do not sum to one, duplicate offerings and mixed supply
 /// currencies are all rejected with `invalid_request`.
 pub fn parse_service(data: &[u8]) -> Result<Service, RouterError> {
-    let tree = decode_tree(data).ok_or_else(invalid_request)?;
+    let tree = decode_tree(data).filter(|t| objects_where_expected(t, SERVICE_OBJECTS)).ok_or_else(invalid_request)?;
     let service: Service = serde_json::from_value(tree).map_err(|_| invalid_request())?;
     if valid_service(&service) {
         Ok(service)
@@ -242,7 +284,7 @@ fn valid_invocation(i: &Invocation) -> bool {
 /// Validates an invocation exactly as the TypeScript reference does and fills its defaults (`payer_mode`
 /// "developer", `max_output_tokens` 1, `timeout_ms` 30000, `stream` false, no messages).
 pub fn parse_invocation(data: &[u8]) -> Result<Invocation, RouterError> {
-    let tree = decode_tree(data).ok_or_else(invalid_request)?;
+    let tree = decode_tree(data).filter(|t| objects_where_expected(t, INVOCATION_OBJECTS)).ok_or_else(invalid_request)?;
     let invocation: Invocation = serde_json::from_value(tree).map_err(|_| invalid_request())?;
     if valid_invocation(&invocation) {
         Ok(invocation)

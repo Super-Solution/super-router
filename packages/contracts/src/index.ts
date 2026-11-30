@@ -352,7 +352,9 @@ export const Service = z
         quality: z.number().min(0),
       })
       .strict(),
-    cost_scale: atoms.refine((x) => BigInt(x) > 0n),
+    // A refinement still runs after the pattern failed, and BigInt("none") throws: compare the text, which the
+    // pattern already pins to "0" or digits without a leading zero.
+    cost_scale: atoms.refine((x) => x !== "0"),
     latency_scale_ms: z.number().positive(),
     unknown_score: z.number().min(0).max(1).default(0),
   })

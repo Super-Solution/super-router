@@ -111,6 +111,113 @@
    }
   },
   {
+   "name": "price as an array",
+   "input": {
+    "id": "chat",
+    "version": 1,
+    "mode": "tier",
+    "tier": "chat/low",
+    "regions": [
+     "test"
+    ],
+    "required_labels": [],
+    "price": [],
+    "max_attempts": 2,
+    "max_provider_cost": "10000",
+    "max_output_tokens": 128,
+    "weights": {
+     "cost": 1,
+     "latency": 0,
+     "reliability": 0,
+     "quality": 0
+    },
+    "cost_scale": "10000",
+    "latency_scale_ms": 1000,
+    "offerings": [
+     {
+      "id": "a",
+      "provider": "ok",
+      "model": "mock-model",
+      "upstream_model": "mock-model",
+      "region": "test",
+      "labels": [],
+      "enabled": true,
+      "source": "byok",
+      "max_input_tokens": 1024,
+      "max_output_tokens": 128,
+      "price": {
+       "asset": "USD",
+       "input": "1",
+       "cached": "1",
+       "cache_write": "1",
+       "output": "1",
+       "per": 1
+      }
+     }
+    ]
+   },
+   "expect": {
+    "error": "invalid_request"
+   }
+  },
+  {
+   "name": "weights as an array",
+   "input": {
+    "id": "chat",
+    "version": 1,
+    "mode": "tier",
+    "tier": "chat/low",
+    "regions": [
+     "test"
+    ],
+    "required_labels": [],
+    "price": {
+     "asset": "credit:demo",
+     "input": "2",
+     "cached": "1",
+     "cache_write": "2",
+     "output": "3",
+     "per": 1
+    },
+    "max_attempts": 2,
+    "max_provider_cost": "10000",
+    "max_output_tokens": 128,
+    "weights": [
+     1,
+     0,
+     0,
+     0
+    ],
+    "cost_scale": "10000",
+    "latency_scale_ms": 1000,
+    "offerings": [
+     {
+      "id": "a",
+      "provider": "ok",
+      "model": "mock-model",
+      "upstream_model": "mock-model",
+      "region": "test",
+      "labels": [],
+      "enabled": true,
+      "source": "byok",
+      "max_input_tokens": 1024,
+      "max_output_tokens": 128,
+      "price": {
+       "asset": "USD",
+       "input": "1",
+       "cached": "1",
+       "cache_write": "1",
+       "output": "1",
+       "per": 1
+      }
+     }
+    ]
+   },
+   "expect": {
+    "error": "invalid_request"
+   }
+  },
+  {
    "name": "defaults omitted",
    "input": {
     "id": "chat",
@@ -2636,6 +2743,120 @@
    }
   },
   {
+   "name": "cost scale not digits",
+   "input": {
+    "id": "chat",
+    "version": 1,
+    "mode": "tier",
+    "tier": "chat/low",
+    "regions": [
+     "test"
+    ],
+    "required_labels": [],
+    "price": {
+     "asset": "credit:demo",
+     "input": "2",
+     "cached": "1",
+     "cache_write": "2",
+     "output": "3",
+     "per": 1
+    },
+    "max_attempts": 2,
+    "max_provider_cost": "10000",
+    "max_output_tokens": 128,
+    "weights": {
+     "cost": 1,
+     "latency": 0,
+     "reliability": 0,
+     "quality": 0
+    },
+    "cost_scale": "none",
+    "latency_scale_ms": 1000,
+    "offerings": [
+     {
+      "id": "a",
+      "provider": "ok",
+      "model": "mock-model",
+      "upstream_model": "mock-model",
+      "region": "test",
+      "labels": [],
+      "enabled": true,
+      "source": "byok",
+      "max_input_tokens": 1024,
+      "max_output_tokens": 128,
+      "price": {
+       "asset": "USD",
+       "input": "1",
+       "cached": "1",
+       "cache_write": "1",
+       "output": "1",
+       "per": 1
+      }
+     }
+    ]
+   },
+   "expect": {
+    "error": "invalid_request"
+   }
+  },
+  {
+   "name": "cost scale with a decimal point",
+   "input": {
+    "id": "chat",
+    "version": 1,
+    "mode": "tier",
+    "tier": "chat/low",
+    "regions": [
+     "test"
+    ],
+    "required_labels": [],
+    "price": {
+     "asset": "credit:demo",
+     "input": "2",
+     "cached": "1",
+     "cache_write": "2",
+     "output": "3",
+     "per": 1
+    },
+    "max_attempts": 2,
+    "max_provider_cost": "10000",
+    "max_output_tokens": 128,
+    "weights": {
+     "cost": 1,
+     "latency": 0,
+     "reliability": 0,
+     "quality": 0
+    },
+    "cost_scale": "0.5",
+    "latency_scale_ms": 1000,
+    "offerings": [
+     {
+      "id": "a",
+      "provider": "ok",
+      "model": "mock-model",
+      "upstream_model": "mock-model",
+      "region": "test",
+      "labels": [],
+      "enabled": true,
+      "source": "byok",
+      "max_input_tokens": 1024,
+      "max_output_tokens": 128,
+      "price": {
+       "asset": "USD",
+       "input": "1",
+       "cached": "1",
+       "cache_write": "1",
+       "output": "1",
+       "per": 1
+      }
+     }
+    ]
+   },
+   "expect": {
+    "error": "invalid_request"
+   }
+  },
+  {
    "name": "latency scale zero",
    "input": {
     "id": "chat",
@@ -4236,6 +4457,112 @@
      "stream": false
     },
     "canonical": "{\"customer_id\":\"c1\",\"input\":{\"messages\":[],\"task\":{\"kind\":\"image\",\"prompt\":\"a cat\"}},\"limits\":{\"max_output_tokens\":32,\"max_usage\":{\"images\":2},\"timeout_ms\":30000},\"payer_mode\":\"developer\",\"service\":\"chat\",\"stream\":false}"
+   }
+  },
+  {
+   "name": "empty max usage is kept",
+   "input": {
+    "service": "chat",
+    "customer_id": "c1",
+    "payer_mode": "developer",
+    "input": {
+     "messages": [
+      {
+       "role": "user",
+       "content": "Hello"
+      }
+     ]
+    },
+    "limits": {
+     "max_output_tokens": 32,
+     "timeout_ms": 30000,
+     "max_usage": {}
+    },
+    "stream": false
+   },
+   "expect": {
+    "ok": {
+     "service": "chat",
+     "customer_id": "c1",
+     "payer_mode": "developer",
+     "input": {
+      "messages": [
+       {
+        "role": "user",
+        "content": "Hello"
+       }
+      ]
+     },
+     "limits": {
+      "max_output_tokens": 32,
+      "max_usage": {},
+      "timeout_ms": 30000
+     },
+     "stream": false
+    },
+    "canonical": "{\"customer_id\":\"c1\",\"input\":{\"messages\":[{\"content\":\"Hello\",\"role\":\"user\"}]},\"limits\":{\"max_output_tokens\":32,\"max_usage\":{},\"timeout_ms\":30000},\"payer_mode\":\"developer\",\"service\":\"chat\",\"stream\":false}"
+   }
+  },
+  {
+   "name": "input as an array",
+   "input": {
+    "service": "chat",
+    "customer_id": "c1",
+    "payer_mode": "developer",
+    "input": [],
+    "limits": {
+     "max_output_tokens": 32,
+     "timeout_ms": 30000
+    },
+    "stream": false
+   },
+   "expect": {
+    "error": "invalid_request"
+   }
+  },
+  {
+   "name": "limits as an array",
+   "input": {
+    "service": "chat",
+    "customer_id": "c1",
+    "payer_mode": "developer",
+    "input": {
+     "messages": [
+      {
+       "role": "user",
+       "content": "Hello"
+      }
+     ]
+    },
+    "limits": [],
+    "stream": false
+   },
+   "expect": {
+    "error": "invalid_request"
+   }
+  },
+  {
+   "name": "limits as a list of its values",
+   "input": {
+    "service": "chat",
+    "customer_id": "c1",
+    "payer_mode": "developer",
+    "input": {
+     "messages": [
+      {
+       "role": "user",
+       "content": "Hello"
+      }
+     ]
+    },
+    "limits": [
+     32,
+     30000
+    ],
+    "stream": false
+   },
+   "expect": {
+    "error": "invalid_request"
    }
   },
   {
