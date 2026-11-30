@@ -12,6 +12,8 @@ npm install @supersolutions/super-router-worker
 import { runRecoveryWorker } from "@supersolutions/super-router-worker";
 ```
 
+A failed pass (a database restart, a failover) rejects `runRecoveryWorker` unless you pass `onError`: with it the worker reports the error and tries again after `intervalMs`. The `super-router-worker` binary does that.
+
 Part of [SuperRouter](https://github.com/Super-Solution/super-router): the architecture, the other packages and the shared conformance data are in the repository README.
 
 License: Apache-2.0.
