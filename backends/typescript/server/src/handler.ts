@@ -178,7 +178,14 @@ async function infer(
 }
 function toError(e: unknown): RouterError {
   if (e instanceof RouterError) return e;
-  const invalid = e instanceof Error && e.name === "ZodError";
+  // Bad input is a 400, not an internal error: a schema failure, a malformed %-escape in the path
+  // (`decodeURIComponent` throws URIError) and a PostgreSQL data exception (SQLSTATE class 22:
+  // a NUL character in a text value, a value out of range).
+  const invalid =
+    e instanceof URIError ||
+    (e instanceof Error && e.name === "ZodError") ||
+    (typeof (e as { code?: unknown })?.code === "string" &&
+      /^22[0-9A-Z]{3}$/.test((e as { code: string }).code));
   return new RouterError(
     invalid ? "invalid_request" : "internal_error",
     invalid ? 400 : 500,

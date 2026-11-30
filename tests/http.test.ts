@@ -138,3 +138,38 @@ test("Cloud HTTP rejects static principals while self-host keeps static-key comp
     await store.close();
   }
 });
+
+test("HTTP: a malformed %-escape or a NUL in a path id is a 400, never a 500", async () => {
+  const store = new PostgresStore(
+    process.env.DATABASE_URL ?? LOCAL_DATABASE_URL,
+  );
+  await store.migrate();
+  const p = { ...principal, workspace: "http-" + randomUUID() };
+  await seed(store, p);
+  const key = randomUUID();
+  const server = createRouterServer(
+    new Router(store, { mock: new MockProvider() }, digestKey),
+    store,
+    [{ key, principal: p }],
+  );
+  try {
+    server.listen(0, "127.0.0.1");
+    await once(server, "listening");
+    const url = "http://127.0.0.1:" + (server.address() as { port: number }).port;
+    for (const id of ["%zz", "%00", "%e0%a4%a", "ok"]) {
+      const res = await fetch(url + "/v1/requests/" + id, {
+        headers: { Authorization: "Bearer " + key },
+      });
+      assert.ok(res.status < 500, `/v1/requests/${id} answered ${res.status}`);
+      await res.text();
+    }
+    const bad = await fetch(url + "/v1/requests/%zz", {
+      headers: { Authorization: "Bearer " + key },
+    });
+    assert.equal(bad.status, 400);
+    assert.equal(((await bad.json()) as any).error.code, "invalid_request");
+  } finally {
+    server.close();
+    await store.close();
+  }
+});
