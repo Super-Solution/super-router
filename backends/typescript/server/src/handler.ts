@@ -58,7 +58,13 @@ const json = (
 ) =>
   new Response(JSON.stringify(data), {
     status,
-    headers: { "content-type": "application/json", ...headers },
+    // API answers carry account data and are never worth keeping in a cache; a browser must not sniff them as anything else.
+    headers: {
+      "content-type": "application/json",
+      "cache-control": "no-store",
+      ...headers,
+      "x-content-type-options": "nosniff",
+    },
   });
 const sse = (e: { type: string }) =>
   `event: ${e.type}\ndata: ${JSON.stringify(e)}\n\n`;

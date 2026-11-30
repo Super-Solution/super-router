@@ -169,6 +169,16 @@ test("HTTP: a malformed %-escape or a NUL in a path id is a 400, never a 500", a
     });
     assert.equal(bad.status, 400);
     assert.equal(((await bad.json()) as any).error.code, "invalid_request");
+    // JSON answers (errors and successes) are never cached and never sniffed.
+    for (const res of [
+      bad,
+      await fetch(url + "/v1/me", {
+        headers: { Authorization: "Bearer " + key },
+      }),
+    ]) {
+      assert.equal(res.headers.get("cache-control"), "no-store");
+      assert.equal(res.headers.get("x-content-type-options"), "nosniff");
+    }
   } finally {
     server.close();
     await store.close();
