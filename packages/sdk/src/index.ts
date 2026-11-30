@@ -27,14 +27,28 @@ export class SuperRouterClient {
         ...init.headers,
       },
     });
-    if (r.status === 303) return r;
+    if (r.status === 303) {
+      if (!r.headers.get("location"))
+        throw Object.assign(new Error("bad_redirect"), { status: 303 });
+      return r;
+    }
     if (!r.ok) {
-      const e = (await r.json()) as any;
-      throw Object.assign(new Error(e.error?.code ?? "http_error"), {
+      // A proxy or gateway in front of the Router answers with HTML or nothing: the status is still the useful part.
+      const e = await r.json().then(
+        (body: unknown) => body,
+        () => undefined,
+      );
+      const err =
+        e && typeof e === "object"
+          ? ((e as any).error ?? undefined)
+          : undefined;
+      throw Object.assign(new Error(err?.code ?? "http_error"), {
         status: r.status,
-        request_id: e.error?.request_id,
-        retryable: e.error?.retryable,
-        details: e.error?.details,
+        request_id:
+          err?.request_id ?? r.headers.get("x-request-id") ?? undefined,
+        retryable:
+          err?.retryable ?? [408, 429, 502, 503, 504].includes(r.status),
+        details: err?.details,
       });
     }
     return r;
