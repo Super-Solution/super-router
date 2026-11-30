@@ -172,6 +172,9 @@ export class OpenAIProvider implements Provider {
       } catch {
         throw new ProviderError(false, false, "invalid_upstream_event");
       }
+      // `data: null` or a bare number parses; it is not an event.
+      if (e === null || typeof e !== "object")
+        throw new ProviderError(false, false, "invalid_upstream_event");
       if (e.type === "response.output_text.delta")
         yield { type: "delta" as const, text: String(e.delta) };
       if (

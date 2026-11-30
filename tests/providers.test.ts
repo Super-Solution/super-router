@@ -212,3 +212,20 @@ test("both real adapter implementations can share one routed Service using HTTP 
     await store.close();
   }
 });
+test("a frame that parses but is not an event is invalid_upstream_event, not a TypeError", async () => {
+  for (const frame of [null, 5, "text", true]) {
+    const transport: typeof fetch = async () => sse([frame]);
+    for (const provider of [
+      new OpenAIProvider(() => "test-only", transport),
+      new AnthropicProvider(() => "test-only", transport),
+    ])
+      await assert.rejects(
+        () =>
+          Array.fromAsync(
+            provider.invoke(demoInput, offering, new AbortController().signal),
+          ),
+        /invalid_upstream_event/,
+        JSON.stringify(frame),
+      );
+  }
+});
