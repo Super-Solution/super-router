@@ -68,6 +68,16 @@ async def test_sse_frames_across_chunk_and_crlf_boundaries(size):
     assert got == [("a", "one"), ("message", "two\nlines"), ("last", " spaced")]
 
 
+@pytest.mark.parametrize("size", [1, 2, 3, 4, 100])
+async def test_sse_byte_order_mark_opens_the_stream_and_only_the_stream(size):
+    bom = "\ufeff".encode()
+    first = bom + b"data: a\ndata: b\n\n"
+    assert [f.data async for f in read_sse(chunked(first, size))] == ["a\nb"]
+    # The second mark is data, so the first line of that event is not a data line.
+    assert [f.data async for f in read_sse(chunked(bom + bom + b"data: a\n\ndata: b\n\n", size))] == ["b"]
+    assert [f.data async for f in read_sse(chunked(b"data: a\n\n" + bom + b"data: b\n\ndata: c\n\n", size))] == ["a", "c"]
+
+
 async def test_sse_unterminated_frame_is_dropped():
     assert [f.data async for f in read_sse(chunked(b"data: x\n\ndata: y", 3))] == ["x"]
 

@@ -12,6 +12,8 @@ use futures_util::{Stream, StreamExt};
 /// Caps one event so a hostile upstream cannot exhaust memory.
 pub const MAX_FRAME_BYTES: usize = 2_000_000;
 
+const BOM: &[u8] = &[0xef, 0xbb, 0xbf];
+
 /// One event: its name (`message` when absent) and its joined data lines.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Frame {
@@ -54,6 +56,8 @@ impl<E: fmt::Debug + fmt::Display> std::error::Error for Error<E> {}
 #[derive(Debug)]
 pub struct Parser {
     limit: usize,
+    /// The first bytes of the stream, held until it is known whether they are a byte order mark; `None` afterwards.
+    head: Option<Vec<u8>>,
     /// The unfinished line.
     line: Vec<u8>,
     /// Bytes of the finished lines of the current event, newlines included.
@@ -74,12 +78,27 @@ impl Parser {
     }
 
     pub fn with_limit(limit: usize) -> Self {
-        Self { limit, line: Vec::new(), size: 0, event: "message".to_string(), data: Vec::new() }
+        Self { limit, head: Some(Vec::new()), line: Vec::new(), size: 0, event: "message".to_string(), data: Vec::new() }
     }
 
     /// Consumes `chunk`, appending every frame it completes to `out`. On [`FrameTooLarge`] the frames completed
     /// before the oversized line are still in `out`, and the parser must not be used again.
-    pub fn push(&mut self, mut chunk: &[u8], out: &mut VecDeque<Frame>) -> Result<(), FrameTooLarge> {
+    pub fn push(&mut self, chunk: &[u8], out: &mut VecDeque<Frame>) -> Result<(), FrameTooLarge> {
+        // A byte order mark at the very start of the stream is dropped (TextDecoder does the same), and only there.
+        if let Some(head) = self.head.as_mut() {
+            head.extend_from_slice(chunk);
+            if head.len() < BOM.len() && BOM.starts_with(head) {
+                return Ok(());
+            }
+            let all = std::mem::take(head);
+            self.head = None;
+            let rest = all.strip_prefix(BOM).unwrap_or(&all);
+            return self.push_bytes(rest, out);
+        }
+        self.push_bytes(chunk, out)
+    }
+
+    fn push_bytes(&mut self, mut chunk: &[u8], out: &mut VecDeque<Frame>) -> Result<(), FrameTooLarge> {
         while !chunk.is_empty() {
             let (piece, terminated) = match chunk.iter().position(|b| *b == b'\n') {
                 Some(i) => (&chunk[..=i], true),
@@ -186,6 +205,23 @@ mod tests {
         for size in [input.len(), 1, 2, 3, 7, 64] {
             assert_eq!(collect(input, size).await, want, "chunks of {size}");
         }
+    }
+
+    #[tokio::test]
+    async fn a_byte_order_mark_opens_the_stream_and_only_the_stream() {
+        let want = vec![f("message", "a\nb")];
+        for size in [100, 1, 2, 3, 4] {
+            assert_eq!(collect("\u{feff}data: a\ndata: b\n\n", size).await, want, "chunks of {size}");
+        }
+        // The second mark is data, so the first line of that event is not a data line.
+        assert_eq!(collect("\u{feff}\u{feff}data: a\n\ndata: b\n\n", 3).await, vec![f("message", "b")]);
+        assert_eq!(collect("data: a\n\n\u{feff}data: b\n\ndata: c\n\n", 2).await, vec![f("message", "a"), f("message", "c")]);
+        // Bytes that only start like a mark are not one.
+        let mut p = Parser::new();
+        let mut out = VecDeque::new();
+        p.push(&[0xef, 0xbb], &mut out).unwrap();
+        p.push(b"data: x\n\n", &mut out).unwrap();
+        assert!(out.is_empty(), "a broken mark is not data, and neither is the line it fused with");
     }
 
     #[tokio::test]

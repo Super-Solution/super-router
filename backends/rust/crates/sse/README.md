@@ -9,7 +9,8 @@ super-router-sse = "0.5"
 
 Reads server-sent events across arbitrary chunk and CRLF boundaries. A hostile upstream cannot exhaust memory: one
 event may not exceed `MAX_FRAME_BYTES`, including a single line that never ends, and the read is abandoned the moment
-the budget is passed. Content is never logged.
+the budget is passed. A byte order mark at the very start of the stream is dropped, as the TypeScript reference does.
+Content is never logged.
 
 `frames(body)` turns any `Stream<Item = Result<impl AsRef<[u8]>, E>>`, such as a reqwest byte stream, into a stream of
 `Frame`s. The stream ends after the first error, and dropping it drops the body. `Parser` is the same logic for callers

@@ -5,6 +5,7 @@ package sse
 
 import (
 	"bufio"
+	"bytes"
 	"io"
 	"strings"
 )
@@ -29,6 +30,10 @@ func (*frameTooLarge) Error() string { return "sse: frame too large" }
 // trailing event with no terminating blank line is dropped, as in the TypeScript reference.
 func Read(r io.Reader, yield func(Frame) error) error {
 	reader := bufio.NewReaderSize(r, 32*1024)
+	// A byte order mark at the very start of the stream is dropped, as TextDecoder does in the reference.
+	if head, _ := reader.Peek(3); bytes.Equal(head, []byte("\xef\xbb\xbf")) {
+		_, _ = reader.Discard(3)
+	}
 	event, size := "message", 0
 	var data []string
 	for {
