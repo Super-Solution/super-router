@@ -33,7 +33,7 @@ const MAX_OUTPUT_BYTES: usize = 1_000_000;
 /// The most tool calls one answer may hold.
 const MAX_TOOL_CALLS: usize = 64;
 /// The largest index a JavaScript client can read exactly.
-const MAX_SAFE_INDEX: usize = (1 << 53) - 1;
+const MAX_SAFE_INDEX: u64 = (1 << 53) - 1;
 
 /// The assistant's answer. `tool_calls` holds the calls of a finished answer only: a call cut off by a failure
 /// is never reported as callable.
@@ -539,7 +539,7 @@ impl Router {
                             let new_ok = tool_calls.len() < MAX_TOOL_CALLS
                                 && call_id.as_deref().is_some_and(|s| !s.is_empty())
                                 && name.as_deref().is_some_and(|s| !s.is_empty());
-                            if input.input.tools.is_none() || index > MAX_SAFE_INDEX || (!known && !new_ok) {
+                            if input.input.tools.is_none() || index as u64 > MAX_SAFE_INDEX || (!known && !new_ok) {
                                 break Some(ProviderError::unknown("invalid_tool_call"));
                             }
                             // A tool call is output: after this point a failure is partial and never falls back to
