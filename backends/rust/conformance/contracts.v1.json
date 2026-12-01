@@ -6909,6 +6909,254 @@
    }
   },
   {
+   "name": "structured schema nested 32 deep",
+   "input": {
+    "service": "chat",
+    "customer_id": "c1",
+    "payer_mode": "developer",
+    "input": {
+     "messages": [
+      {
+       "role": "user",
+       "content": "Hello"
+      }
+     ]
+    },
+    "limits": {
+     "max_output_tokens": 32,
+     "timeout_ms": 30000
+    },
+    "stream": false,
+    "response_format": {
+     "type": "json_schema",
+     "json_schema": {
+      "name": "answer",
+      "strict": true,
+      "schema": {
+       "type": "object",
+       "p": {
+        "type": "object",
+        "p": {
+         "type": "object",
+         "p": {
+          "type": "object",
+          "p": {
+           "type": "object",
+           "p": {
+            "type": "object",
+            "p": {
+             "type": "object",
+             "p": {
+              "type": "object",
+              "p": {
+               "type": "object",
+               "p": {
+                "type": "object",
+                "p": {
+                 "type": "object",
+                 "p": {
+                  "type": "object",
+                  "p": {
+                   "type": "object",
+                   "p": {
+                    "type": "object",
+                    "p": {
+                     "type": "object",
+                     "p": {
+                      "type": "object",
+                      "p": {
+                       "type": "object",
+                       "p": {
+                        "type": "object",
+                        "p": {
+                         "type": "object",
+                         "p": {
+                          "type": "object",
+                          "p": {
+                           "type": "object",
+                           "p": {
+                            "type": "object",
+                            "p": {
+                             "type": "object",
+                             "p": {
+                              "type": "object",
+                              "p": {
+                               "type": "object",
+                               "p": {
+                                "type": "object",
+                                "p": {
+                                 "type": "object",
+                                 "p": {
+                                  "type": "object",
+                                  "p": {
+                                   "type": "object",
+                                   "p": {
+                                    "type": "object",
+                                    "p": {
+                                     "type": "object",
+                                     "p": {
+                                      "type": "object"
+                                     }
+                                    }
+                                   }
+                                  }
+                                 }
+                                }
+                               }
+                              }
+                             }
+                            }
+                           }
+                          }
+                         }
+                        }
+                       }
+                      }
+                     }
+                    }
+                   }
+                  }
+                 }
+                }
+               }
+              }
+             }
+            }
+           }
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   },
+   "expect": {
+    "ok": {
+     "response_format": {
+      "type": "json_schema",
+      "json_schema": {
+       "name": "answer",
+       "schema": {
+        "type": "object",
+        "p": {
+         "type": "object",
+         "p": {
+          "type": "object",
+          "p": {
+           "type": "object",
+           "p": {
+            "type": "object",
+            "p": {
+             "type": "object",
+             "p": {
+              "type": "object",
+              "p": {
+               "type": "object",
+               "p": {
+                "type": "object",
+                "p": {
+                 "type": "object",
+                 "p": {
+                  "type": "object",
+                  "p": {
+                   "type": "object",
+                   "p": {
+                    "type": "object",
+                    "p": {
+                     "type": "object",
+                     "p": {
+                      "type": "object",
+                      "p": {
+                       "type": "object",
+                       "p": {
+                        "type": "object",
+                        "p": {
+                         "type": "object",
+                         "p": {
+                          "type": "object",
+                          "p": {
+                           "type": "object",
+                           "p": {
+                            "type": "object",
+                            "p": {
+                             "type": "object",
+                             "p": {
+                              "type": "object",
+                              "p": {
+                               "type": "object",
+                               "p": {
+                                "type": "object",
+                                "p": {
+                                 "type": "object",
+                                 "p": {
+                                  "type": "object",
+                                  "p": {
+                                   "type": "object",
+                                   "p": {
+                                    "type": "object",
+                                    "p": {
+                                     "type": "object",
+                                     "p": {
+                                      "type": "object",
+                                      "p": {
+                                       "type": "object"
+                                      }
+                                     }
+                                    }
+                                   }
+                                  }
+                                 }
+                                }
+                               }
+                              }
+                             }
+                            }
+                           }
+                          }
+                         }
+                        }
+                       }
+                      }
+                     }
+                    }
+                   }
+                  }
+                 }
+                }
+               }
+              }
+             }
+            }
+           }
+          }
+         }
+        }
+       },
+       "strict": true
+      }
+     },
+     "service": "chat",
+     "customer_id": "c1",
+     "payer_mode": "developer",
+     "input": {
+      "messages": [
+       {
+        "role": "user",
+        "content": "Hello"
+       }
+      ]
+     },
+     "limits": {
+      "max_output_tokens": 32,
+      "timeout_ms": 30000
+     },
+     "stream": false
+    },
+    "canonical": "{\"customer_id\":\"c1\",\"input\":{\"messages\":[{\"content\":\"Hello\",\"role\":\"user\"}]},\"limits\":{\"max_output_tokens\":32,\"timeout_ms\":30000},\"payer_mode\":\"developer\",\"response_format\":{\"json_schema\":{\"name\":\"answer\",\"schema\":{\"p\":{\"p\":{\"p\":{\"p\":{\"p\":{\"p\":{\"p\":{\"p\":{\"p\":{\"p\":{\"p\":{\"p\":{\"p\":{\"p\":{\"p\":{\"p\":{\"p\":{\"p\":{\"p\":{\"p\":{\"p\":{\"p\":{\"p\":{\"p\":{\"p\":{\"p\":{\"p\":{\"p\":{\"p\":{\"p\":{\"p\":{\"type\":\"object\"},\"type\":\"object\"},\"type\":\"object\"},\"type\":\"object\"},\"type\":\"object\"},\"type\":\"object\"},\"type\":\"object\"},\"type\":\"object\"},\"type\":\"object\"},\"type\":\"object\"},\"type\":\"object\"},\"type\":\"object\"},\"type\":\"object\"},\"type\":\"object\"},\"type\":\"object\"},\"type\":\"object\"},\"type\":\"object\"},\"type\":\"object\"},\"type\":\"object\"},\"type\":\"object\"},\"type\":\"object\"},\"type\":\"object\"},\"type\":\"object\"},\"type\":\"object\"},\"type\":\"object\"},\"type\":\"object\"},\"type\":\"object\"},\"type\":\"object\"},\"type\":\"object\"},\"type\":\"object\"},\"type\":\"object\"},\"type\":\"object\"},\"strict\":true},\"type\":\"json_schema\"},\"service\":\"chat\",\"stream\":false}"
+   }
+  },
+  {
    "name": "unicode content",
    "input": {
     "service": "chat",
@@ -7893,6 +8141,136 @@
       "name": "answer",
       "strict": true,
       "schema": []
+     }
+    }
+   },
+   "expect": {
+    "error": "invalid_request"
+   }
+  },
+  {
+   "name": "structured schema nested 33 deep",
+   "input": {
+    "service": "chat",
+    "customer_id": "c1",
+    "payer_mode": "developer",
+    "input": {
+     "messages": [
+      {
+       "role": "user",
+       "content": "Hello"
+      }
+     ]
+    },
+    "limits": {
+     "max_output_tokens": 32,
+     "timeout_ms": 30000
+    },
+    "stream": false,
+    "response_format": {
+     "type": "json_schema",
+     "json_schema": {
+      "name": "answer",
+      "strict": true,
+      "schema": {
+       "type": "object",
+       "p": {
+        "type": "object",
+        "p": {
+         "type": "object",
+         "p": {
+          "type": "object",
+          "p": {
+           "type": "object",
+           "p": {
+            "type": "object",
+            "p": {
+             "type": "object",
+             "p": {
+              "type": "object",
+              "p": {
+               "type": "object",
+               "p": {
+                "type": "object",
+                "p": {
+                 "type": "object",
+                 "p": {
+                  "type": "object",
+                  "p": {
+                   "type": "object",
+                   "p": {
+                    "type": "object",
+                    "p": {
+                     "type": "object",
+                     "p": {
+                      "type": "object",
+                      "p": {
+                       "type": "object",
+                       "p": {
+                        "type": "object",
+                        "p": {
+                         "type": "object",
+                         "p": {
+                          "type": "object",
+                          "p": {
+                           "type": "object",
+                           "p": {
+                            "type": "object",
+                            "p": {
+                             "type": "object",
+                             "p": {
+                              "type": "object",
+                              "p": {
+                               "type": "object",
+                               "p": {
+                                "type": "object",
+                                "p": {
+                                 "type": "object",
+                                 "p": {
+                                  "type": "object",
+                                  "p": {
+                                   "type": "object",
+                                   "p": {
+                                    "type": "object",
+                                    "p": {
+                                     "type": "object",
+                                     "p": {
+                                      "type": "object",
+                                      "p": {
+                                       "type": "object"
+                                      }
+                                     }
+                                    }
+                                   }
+                                  }
+                                 }
+                                }
+                               }
+                              }
+                             }
+                            }
+                           }
+                          }
+                         }
+                        }
+                       }
+                      }
+                     }
+                    }
+                   }
+                  }
+                 }
+                }
+               }
+              }
+             }
+            }
+           }
+          }
+         }
+        }
+       }
+      }
      }
     }
    },

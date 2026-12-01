@@ -456,7 +456,7 @@ func validInvocation(in *Invocation) bool {
 	}
 	if f := in.ResponseFormat; f != nil {
 		js := f.JSONSchema
-		if f.Type != "json_schema" || !schemaNameRe.MatchString(js.Name) || js.Schema == nil || js.Strict != nil && !*js.Strict ||
+		if f.Type != "json_schema" || !schemaNameRe.MatchString(js.Name) || js.Schema == nil || !jsonDepth(map[string]any(js.Schema), 32) || js.Strict != nil && !*js.Strict ||
 			js.Description != nil && length(*js.Description) > 1024 || in.Input.Task != nil {
 			return false
 		}

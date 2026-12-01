@@ -8,6 +8,7 @@ use serde_json::Value;
 use super_router_pricing::{valid_atoms, valid_id, valid_unit_name, Price};
 
 use crate::datetime::valid_datetime;
+use crate::tools::json_depth;
 use crate::types::{
     is_media, kind_meter, safe_non_neg, Invocation, MeterLimits, Offering, RouterError, Sampling, Service, MAX_OUTPUT_TOKENS, MAX_SAFE,
     MAX_TIMEOUT_MS,
@@ -267,7 +268,8 @@ fn valid_invocation(i: &Invocation) -> bool {
         let js = &f.json_schema;
         let strict_ok = js.strict != Some(false);
         let description_ok = js.description.as_deref().is_none_or(|d| length(d) <= 1024);
-        if f.kind != "json_schema" || !valid_schema_name(&js.name) || !strict_ok || !description_ok || i.input.task.is_some() {
+        let depth_ok = json_depth(&Value::Object(js.schema.clone()), 32);
+        if f.kind != "json_schema" || !valid_schema_name(&js.name) || !strict_ok || !description_ok || !depth_ok || i.input.task.is_some() {
             return false;
         }
     }

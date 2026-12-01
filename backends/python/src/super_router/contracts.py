@@ -60,6 +60,17 @@ def _has_null(value: Any) -> bool:
     return False
 
 
+def _json_depth(value: Any, limit: int) -> bool:
+    """Every value at most ``limit`` containers deep, as the TypeScript reference counts (a scalar counts as a level)."""
+    if limit < 0:
+        return False
+    if isinstance(value, list):
+        return all(_json_depth(v, limit - 1) for v in value)
+    if isinstance(value, dict):
+        return all(_json_depth(v, limit - 1) for v in value.values())
+    return True
+
+
 def _object(value: Any, required: tuple[str, ...], optional: tuple[str, ...] = ()) -> Json:
     """A dict with exactly the known keys, every required one present."""
     if not isinstance(value, dict) or not all(isinstance(k, str) for k in value):
@@ -301,7 +312,7 @@ def _response_format(value: Any) -> Json:
         raise _fail()
     js = _object(obj["json_schema"], ("name", "schema"), ("description", "strict"))
     name = _string(js["name"])
-    if _SCHEMA_NAME.fullmatch(name) is None or not isinstance(js["schema"], dict):
+    if _SCHEMA_NAME.fullmatch(name) is None or not isinstance(js["schema"], dict) or not _json_depth(js["schema"], 32):
         raise _fail()
     out: Json = {"name": name, "schema": js["schema"]}
     if "description" in js:

@@ -233,6 +233,14 @@ invocation("structured strict omitted", (i) => {
     },
   };
 });
+let deepSchema: Json = { type: "object" };
+for (let n = 0; n < 31; n++) deepSchema = { type: "object", p: deepSchema };
+invocation("structured schema nested 32 deep", (i) => {
+  i.response_format = {
+    type: "json_schema",
+    json_schema: { name: "answer", strict: true, schema: deepSchema },
+  };
+});
 invocation("unicode content", (i) => {
   i.input.messages = [{ role: "user", content: 'héllo   "q" \\ \n 🙂 <&>' }];
 });
@@ -266,6 +274,10 @@ const format = (edit?: (j: Json) => void) => {
 const invocationMutations: Record<string, (s: Json) => unknown> = {
   "structured schema invalid": (i: Json) =>
     (i.response_format = format((j) => (j.schema = []))),
+  "structured schema nested 33 deep": (i: Json) =>
+    (i.response_format = format(
+      (j) => (j.schema = { type: "object", p: deepSchema }),
+    )),
   "structured strict false": (i: Json) =>
     (i.response_format = format((j) => (j.strict = false))),
   "structured unknown key": (i: Json) => {

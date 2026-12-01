@@ -189,7 +189,11 @@ export const ResponseFormat = z
       .object({
         name: z.string().regex(/^[a-zA-Z0-9_-]{1,64}$/),
         description: z.string().max(1024).optional(),
-        schema: z.record(z.string(), z.unknown()),
+        // Bounded like a tool's `input_schema`: a deeper one would overflow the stack of the recursive walks that
+        // digest and store it, and so answer 500 to what is the caller's mistake.
+        schema: z
+          .record(z.string(), z.unknown())
+          .refine((s) => jsonDepth(s, 32)),
         // A schema is always enforced: `false` would ask for a best effort the router cannot promise.
         strict: z.literal(true).optional(),
       })
