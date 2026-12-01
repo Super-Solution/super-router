@@ -55,6 +55,26 @@ const jsonDepth = (value: unknown, limit: number): boolean => {
     return Object.values(value).every((v) => jsonDepth(v, limit - 1));
   return true;
 };
+// An unpaired surrogate cannot be written as UTF-8: Rust refuses it at decode, Go turns it into U+FFFD, and a
+// string that keeps it is sent upstream as an escape most providers reject. Refused here and in every backend.
+const LONE_SURROGATE =
+  /[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/;
+/**
+ * True when every string (and key) is well-formed UTF-16 and every number is finite (1e400 reads as Infinity).
+ * Stops descending past the schema depth limit: a deeper value is refused by `jsonDepth`, and this walk runs even
+ * when that refinement failed, so it must not recurse as deep as the input.
+ */
+const wellFormed = (value: unknown, depth = 0): boolean => {
+  if (typeof value === "string") return !LONE_SURROGATE.test(value);
+  if (typeof value === "number") return Number.isFinite(value);
+  if (depth > 40) return true;
+  if (Array.isArray(value)) return value.every((v) => wellFormed(v, depth + 1));
+  if (value && typeof value === "object")
+    return Object.entries(value).every(
+      ([k, v]) => !LONE_SURROGATE.test(k) && wellFormed(v, depth + 1),
+    );
+  return true;
+};
 const isJsonObject = (text: string): boolean => {
   try {
     const value: unknown = JSON.parse(text);
@@ -252,6 +272,7 @@ export const Invocation = z
   .superRefine((value, c) => {
     const { messages, tools, tool_choice: choice, task } = value.input;
     const issue = (message: string) => c.addIssue({ code: "custom", message });
+    if (!wellFormed(value)) return issue("ill-formed text or number");
     const names = new Set(tools?.map((t) => t.name));
     if (tools && names.size !== tools.length) issue("duplicate tool name");
     if (task && (tools || choice)) issue("a task cannot declare tools");

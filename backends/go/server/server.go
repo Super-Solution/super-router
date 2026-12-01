@@ -295,7 +295,7 @@ func (h *handler) grant(w http.ResponseWriter, r *http.Request, p contracts.Prin
 	}
 	dec := json.NewDecoder(bytes.NewReader(body))
 	dec.DisallowUnknownFields()
-	if err := dec.Decode(&in); err != nil || in.Asset == "" || in.Amount == "" {
+	if err := dec.Decode(&in); err != nil || in.Asset == "" || in.Amount == "" || !contracts.ExactFieldNames(body, &in) {
 		return contracts.NewError("invalid_request", 400)
 	}
 	if in.Kind == "" {

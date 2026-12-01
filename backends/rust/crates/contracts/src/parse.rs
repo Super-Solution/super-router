@@ -30,8 +30,37 @@ fn in_range(s: &str, min: usize, max: usize) -> bool {
 
 /// Reads one JSON document: no trailing data and no `null` anywhere (a `schema` object may hold any JSON).
 fn decode_tree(data: &[u8]) -> Option<Value> {
-    let tree: Value = serde_json::from_slice(data).ok()?;
-    (tree.is_object() && !has_null(&tree)).then_some(tree)
+    let mut tree: Value = serde_json::from_slice(data).ok()?;
+    if !tree.is_object() || has_null(&tree) {
+        return None;
+    }
+    integral_numbers(&mut tree);
+    Some(tree)
+}
+
+/// A number written with a fraction or an exponent but holding a whole value (`1E2`, `100.0`) becomes the integer it
+/// equals. The reference reads every number as a double, so a client that sends `30000.0` for a millisecond count is
+/// accepted there; an integer field would refuse it here. A JSON Schema keeps its spelling.
+fn integral_numbers(v: &mut Value) {
+    match v {
+        Value::Number(n) if !n.is_i64() && !n.is_u64() => {
+            if let Some(f) = n.as_f64() {
+                if f.is_finite() && f.fract() == 0.0 && f.abs() <= MAX_SAFE as f64 {
+                    *v = Value::Number((f as i64).into());
+                }
+            }
+        }
+        Value::Array(items) => items.iter_mut().for_each(integral_numbers),
+        Value::Object(m) => {
+            for (k, e) in m.iter_mut() {
+                if (k == "schema" || k == "input_schema") && e.is_object() {
+                    continue;
+                }
+                integral_numbers(e);
+            }
+        }
+        _ => {}
+    }
 }
 
 /// Where a document holds a nested object. `serde` fills a struct from a JSON array too (field by field, in order),
@@ -200,7 +229,10 @@ fn valid_service(s: &Service) -> bool {
 /// numbers, malformed ids or amounts, weights that do not sum to one, duplicate offerings and mixed supply
 /// currencies are all rejected with `invalid_request`.
 pub fn parse_service(data: &[u8]) -> Result<Service, RouterError> {
-    let tree = decode_tree(data).filter(|t| objects_where_expected(t, SERVICE_OBJECTS)).ok_or_else(invalid_request)?;
+    // `model` and `tier` are plain strings, so "" cannot be told from absent once decoded; the reference refuses a
+    // present id that is empty.
+    let empty_id = |t: &Value| ["model", "tier"].iter().any(|k| t.get(*k).and_then(Value::as_str) == Some(""));
+    let tree = decode_tree(data).filter(|t| objects_where_expected(t, SERVICE_OBJECTS) && !empty_id(t)).ok_or_else(invalid_request)?;
     let service: Service = serde_json::from_value(tree).map_err(|_| invalid_request())?;
     if valid_service(&service) {
         Ok(service)

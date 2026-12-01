@@ -108,3 +108,32 @@ test("Service and Invocation parsing match the conformance data", () => {
       }
     }
 });
+
+// Raw JSON text: spellings a file of parsed values cannot carry (escapes, exponents, key case, lone surrogates).
+const text = JSON.parse(
+  readFileSync(new URL("../conformance/text.v1.json", import.meta.url), "utf8"),
+);
+test("raw JSON text parses to the verdicts in text.v1.json", () => {
+  assert.ok(text.invocation.length >= 30 && text.service.length >= 7);
+  for (const [kind, schema] of [
+    ["invocation", Invocation],
+    ["service", Service],
+  ] as const)
+    for (const c of text[kind]) {
+      const r = schema.safeParse(JSON.parse(c.text));
+      assert.equal(r.success, !!c.expect.ok, c.name);
+      if (!r.success) continue;
+      if (c.expect.canonical_contains)
+        assert.ok(
+          canonical(r.data).includes(c.expect.canonical_contains),
+          c.name,
+        );
+      for (const key of ["max_output_tokens", "timeout_ms"])
+        if (`limits.${key}` in c.expect)
+          assert.equal(
+            (r.data as { limits: Record<string, number> }).limits[key],
+            c.expect[`limits.${key}`],
+            c.name,
+          );
+    }
+});

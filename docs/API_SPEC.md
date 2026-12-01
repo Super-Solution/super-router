@@ -8,7 +8,7 @@
 
 ## 1. 共通契約
 
-- Base path：`/v1`；JSON 欄位採 snake_case，未知欄位預設拒絕。時間為 UTC RFC 3339，金額 atoms 為十進位整數字串。
+- Base path：`/v1`；JSON 欄位採 snake_case，未知欄位預設拒絕，欄位名稱區分大小寫（`MESSAGES` 不是 `messages`，在四個後端都一樣回 `invalid_request`）。整數欄位接受數值上是整數的寫法（`30000`、`3e4`、`30000.0` 都是 30000，與以 double 讀數字的參考實作一致），`100.5` 不行。字串裡成對以外的代理字元（如 `"\ud800"`）與超出 double 範圍的數字（`1e400`）一律回 `invalid_request`，不會被悄悄改成 U+FFFD 或 `null`。JSON Schema 內的數字在計算冪等雜湊時一律照 JavaScript 的寫法（`1.0` 與 `1` 相同，大於 2^53 的整數取最接近的 double），所以同一個請求在任何後端的雜湊相同（`conformance/text.v1.json`）。時間為 UTC RFC 3339，金額 atoms 為十進位整數字串。
 - `Authorization: Bearer <key>`；key 決定 workspace、environment 與 scopes。一般 serving 請求不接受任意 workspace override。
 - 角色：`invoke`、`service:write`、`routing:write`、`billing:read`、`billing:write`、`connection:write`、`operations:read`、`platform:operate`。Scope 之外仍檢查資源歸屬與 customer 綁定。
 - 伺服器產生 `X-Request-Id`；呼叫端 trace ID 只能作關聯欄位，不能覆寫帳務主鍵。

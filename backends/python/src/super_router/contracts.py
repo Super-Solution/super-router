@@ -15,6 +15,7 @@ import math
 import re
 from collections.abc import AsyncIterator, Mapping
 from dataclasses import dataclass, field
+from decimal import Decimal
 from typing import Any, Protocol
 
 from .pricing import MEDIA_KEYS, RouterError
@@ -58,6 +59,26 @@ def _has_null(value: Any) -> bool:
             _has_null(v) for k, v in value.items() if not (k in ("schema", "input_schema") and isinstance(v, dict))
         )
     return False
+
+
+def _well_formed(value: Any, depth: int = 0) -> bool:
+    """Every string and key is free of unpaired surrogates and every number is finite (``1e400`` reads as ``inf``).
+
+    An unpaired surrogate cannot be written as UTF-8: the Rust backend refuses it at decode, Go turns it into U+FFFD,
+    and a string that kept it would be sent upstream as an escape most providers reject. Stops descending past the
+    schema depth limit, which `_json_depth` refuses separately.
+    """
+    if isinstance(value, str):
+        return not any(0xD800 <= ord(ch) <= 0xDFFF for ch in value)
+    if isinstance(value, float):
+        return math.isfinite(value)
+    if depth > 40:
+        return True
+    if isinstance(value, list):
+        return all(_well_formed(v, depth + 1) for v in value)
+    if isinstance(value, dict):
+        return all(_well_formed(k) and _well_formed(v, depth + 1) for k, v in value.items())
+    return True
 
 
 def _json_depth(value: Any, limit: int) -> bool:
@@ -411,7 +432,7 @@ def parse_service(value: Any) -> Json:
 def parse_invocation(value: Any) -> Json:
     """Validate an invocation and fill its defaults; raise RouterError("invalid_request") otherwise."""
     try:
-        if _has_null(value):
+        if _has_null(value) or not _well_formed(value):
             raise _fail()
         return _invocation(value)
     except _Invalid:
@@ -427,9 +448,71 @@ def valid_meters(value: Any) -> Json | None:
         return None
 
 
+def _js_number(x: float) -> str:
+    """A double as JavaScript's ``Number.prototype.toString`` writes it: ``1`` not ``1.0``, ``1e-7`` not ``1e-07``."""
+    if x == 0:
+        return "0"  # also -0.0
+    # repr() gives the shortest digits that round-trip, which is what JavaScript prints too.
+    _, ds, exp = Decimal(repr(abs(x))).as_tuple()
+    raw = "".join(map(str, ds))
+    n = len(raw) + int(exp)  # the value is 0.<digits> x 10**n
+    digits = raw.rstrip("0") or "0"
+    k = len(digits)
+    if k <= n <= 21:
+        body = digits + "0" * (n - k)
+    elif 0 < n <= 21:
+        body = digits[:n] + "." + digits[n:]
+    elif -6 < n <= 0:
+        body = "0." + "0" * (-n) + digits
+    else:
+        e = n - 1
+        body = digits[0] + ("." + digits[1:] if k > 1 else "") + ("e+" if e >= 0 else "e-") + str(abs(e))
+    return ("-" if x < 0 else "") + body
+
+
+def _canonical(value: Any, out: list[str]) -> None:
+    if value is None:
+        out.append("null")
+    elif value is True:
+        out.append("true")
+    elif value is False:
+        out.append("false")
+    elif isinstance(value, int):
+        # JavaScript reads a number as a double: beyond 2**53 it has already been rounded.
+        out.append(str(value) if abs(value) <= 2**53 else _js_number(float(value)))
+    elif isinstance(value, float):
+        out.append(_js_number(value))
+    elif isinstance(value, str):
+        out.append(json.dumps(value, ensure_ascii=False))
+    elif isinstance(value, (list, tuple)):
+        out.append("[")
+        for i, item in enumerate(value):
+            if i:
+                out.append(",")
+            _canonical(item, out)
+        out.append("]")
+    elif isinstance(value, dict):
+        out.append("{")
+        for i, key in enumerate(sorted(value)):
+            if i:
+                out.append(",")
+            out.append(json.dumps(key, ensure_ascii=False))
+            out.append(":")
+            _canonical(value[key], out)
+        out.append("}")
+    else:
+        raise TypeError(f"cannot canonicalise {type(value).__name__}")
+
+
 def canonical(value: Any) -> str:
-    """JSON with keys sorted and no whitespace: the input of the idempotency digest, identical in every language."""
-    return json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+    """JSON with keys sorted and no whitespace: the input of the idempotency digest, identical in every language.
+
+    Numbers are written as JavaScript writes them (``1.0`` is ``1``, ``1e-07`` is ``1e-7``, beyond 2**53 the double),
+    like the other backends do, so the same invocation digests the same wherever it runs.
+    """
+    out: list[str] = []
+    _canonical(value, out)
+    return "".join(out)
 
 
 ROLE_SCOPES: dict[str, tuple[str, ...]] = {

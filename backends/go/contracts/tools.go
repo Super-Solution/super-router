@@ -224,7 +224,7 @@ func (m *Message) UnmarshalJSON(data []byte) error {
 			}
 			dec := json.NewDecoder(bytes.NewReader(fields["tool_calls"]))
 			dec.DisallowUnknownFields()
-			if dec.Decode(&out.ToolCalls) != nil || len(out.ToolCalls) < 1 || len(out.ToolCalls) > 64 {
+			if dec.Decode(&out.ToolCalls) != nil || len(out.ToolCalls) < 1 || len(out.ToolCalls) > 64 || !ExactFieldNames(fields["tool_calls"], &out.ToolCalls) {
 				return errInvalid
 			}
 			// A signature must be a string when it is present: null or an empty string is not "no signature".
@@ -477,6 +477,9 @@ func strictDecode(data []byte, into any) error {
 	}
 	if dec.More() {
 		return errors.New("trailing data")
+	}
+	if !ExactFieldNames(data, into) {
+		return errors.New("field name differs in case")
 	}
 	return nil
 }

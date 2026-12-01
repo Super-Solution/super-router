@@ -1,0 +1,280 @@
+{
+ "version": 1,
+ "description": "Raw JSON text, not parsed values: spellings a language-neutral value file cannot carry (escapes, exponents, key case, lone surrogates). Hand-written; each backend's parser must give the verdict here. Checked against the TypeScript reference.",
+ "invocation": [
+  {
+   "name": "well-formed surrogate pair",
+   "text": "{\"service\":\"chat\",\"customer_id\":\"c1\",\"input\":{\"messages\":[{\"role\":\"user\",\"content\":\"\\ud83d\\ude00\"}]},\"limits\":{\"max_output_tokens\":32,\"timeout_ms\":30000}}",
+   "expect": {
+    "ok": true
+   }
+  },
+  {
+   "name": "lone high surrogate in content",
+   "text": "{\"service\":\"chat\",\"customer_id\":\"c1\",\"input\":{\"messages\":[{\"role\":\"user\",\"content\":\"\\ud800\"}]},\"limits\":{\"max_output_tokens\":32,\"timeout_ms\":30000}}",
+   "expect": {
+    "error": "invalid_request"
+   }
+  },
+  {
+   "name": "lone low surrogate in content",
+   "text": "{\"service\":\"chat\",\"customer_id\":\"c1\",\"input\":{\"messages\":[{\"role\":\"user\",\"content\":\"\\udc00x\"}]},\"limits\":{\"max_output_tokens\":32,\"timeout_ms\":30000}}",
+   "expect": {
+    "error": "invalid_request"
+   }
+  },
+  {
+   "name": "high surrogate then a plain letter",
+   "text": "{\"service\":\"chat\",\"customer_id\":\"c1\",\"input\":{\"messages\":[{\"role\":\"user\",\"content\":\"\\ud800x\"}]},\"limits\":{\"max_output_tokens\":32,\"timeout_ms\":30000}}",
+   "expect": {
+    "error": "invalid_request"
+   }
+  },
+  {
+   "name": "two high surrogates",
+   "text": "{\"service\":\"chat\",\"customer_id\":\"c1\",\"input\":{\"messages\":[{\"role\":\"user\",\"content\":\"\\ud800\\ud800\"}]},\"limits\":{\"max_output_tokens\":32,\"timeout_ms\":30000}}",
+   "expect": {
+    "error": "invalid_request"
+   }
+  },
+  {
+   "name": "low surrogate before high",
+   "text": "{\"service\":\"chat\",\"customer_id\":\"c1\",\"input\":{\"messages\":[{\"role\":\"user\",\"content\":\"\\udc00\\ud800\"}]},\"limits\":{\"max_output_tokens\":32,\"timeout_ms\":30000}}",
+   "expect": {
+    "error": "invalid_request"
+   }
+  },
+  {
+   "name": "lone surrogate in a tag",
+   "text": "{\"service\":\"chat\",\"customer_id\":\"c1\",\"input\":{\"messages\":[{\"role\":\"user\",\"content\":\"Hello\"}]},\"limits\":{\"max_output_tokens\":32,\"timeout_ms\":30000},\"tags\":{\"k\":\"\\ud800\"}}",
+   "expect": {
+    "error": "invalid_request"
+   }
+  },
+  {
+   "name": "lone surrogate in a schema string",
+   "text": "{\"service\":\"chat\",\"customer_id\":\"c1\",\"input\":{\"messages\":[{\"role\":\"user\",\"content\":\"Hello\"}]},\"limits\":{\"max_output_tokens\":32,\"timeout_ms\":30000},\"response_format\":{\"type\":\"json_schema\",\"json_schema\":{\"name\":\"a\",\"schema\":{\"type\":\"object\",\"x\":\"\\udfff\"}}}}",
+   "expect": {
+    "error": "invalid_request"
+   }
+  },
+  {
+   "name": "escaped backslash before u is text, not an escape",
+   "text": "{\"service\":\"chat\",\"customer_id\":\"c1\",\"input\":{\"messages\":[{\"role\":\"user\",\"content\":\"\\\\ud800\"}]},\"limits\":{\"max_output_tokens\":32,\"timeout_ms\":30000}}",
+   "expect": {
+    "ok": true
+   }
+  },
+  {
+   "name": "number past the double range in a schema",
+   "text": "{\"service\":\"chat\",\"customer_id\":\"c1\",\"input\":{\"messages\":[{\"role\":\"user\",\"content\":\"Hello\"}]},\"limits\":{\"max_output_tokens\":32,\"timeout_ms\":30000},\"response_format\":{\"type\":\"json_schema\",\"json_schema\":{\"name\":\"a\",\"schema\":{\"type\":\"object\",\"x\":1e400}}}}",
+   "expect": {
+    "error": "invalid_request"
+   }
+  },
+  {
+   "name": "negative number past the double range in a schema",
+   "text": "{\"service\":\"chat\",\"customer_id\":\"c1\",\"input\":{\"messages\":[{\"role\":\"user\",\"content\":\"Hello\"}]},\"limits\":{\"max_output_tokens\":32,\"timeout_ms\":30000},\"response_format\":{\"type\":\"json_schema\",\"json_schema\":{\"name\":\"a\",\"schema\":{\"type\":\"object\",\"x\":-1e400}}}}",
+   "expect": {
+    "error": "invalid_request"
+   }
+  },
+  {
+   "name": "whole number written 1E2",
+   "text": "{\"service\":\"chat\",\"customer_id\":\"c1\",\"input\":{\"messages\":[{\"role\":\"user\",\"content\":\"Hello\"}]},\"limits\":{\"max_output_tokens\":32,\"timeout_ms\":1E2}}",
+   "expect": {
+    "ok": true,
+    "limits.timeout_ms": 100
+   }
+  },
+  {
+   "name": "whole number written 30000.0",
+   "text": "{\"service\":\"chat\",\"customer_id\":\"c1\",\"input\":{\"messages\":[{\"role\":\"user\",\"content\":\"Hello\"}]},\"limits\":{\"max_output_tokens\":32,\"timeout_ms\":30000.0}}",
+   "expect": {
+    "ok": true,
+    "limits.timeout_ms": 30000
+   }
+  },
+  {
+   "name": "whole number written 3e4",
+   "text": "{\"service\":\"chat\",\"customer_id\":\"c1\",\"input\":{\"messages\":[{\"role\":\"user\",\"content\":\"Hello\"}]},\"limits\":{\"max_output_tokens\":32,\"timeout_ms\":3e4}}",
+   "expect": {
+    "ok": true,
+    "limits.timeout_ms": 30000
+   }
+  },
+  {
+   "name": "whole number written 32.0 tokens",
+   "text": "{\"service\":\"chat\",\"customer_id\":\"c1\",\"input\":{\"messages\":[{\"role\":\"user\",\"content\":\"Hello\"}]},\"limits\":{\"max_output_tokens\":32.0,\"timeout_ms\":30000}}",
+   "expect": {
+    "ok": true,
+    "limits.max_output_tokens": 32
+   }
+  },
+  {
+   "name": "fraction in an integer field",
+   "text": "{\"service\":\"chat\",\"customer_id\":\"c1\",\"input\":{\"messages\":[{\"role\":\"user\",\"content\":\"Hello\"}]},\"limits\":{\"max_output_tokens\":32,\"timeout_ms\":100.5}}",
+   "expect": {
+    "error": "invalid_request"
+   }
+  },
+  {
+   "name": "integer field past the double range",
+   "text": "{\"service\":\"chat\",\"customer_id\":\"c1\",\"input\":{\"messages\":[{\"role\":\"user\",\"content\":\"Hello\"}]},\"limits\":{\"max_output_tokens\":32,\"timeout_ms\":1e400}}",
+   "expect": {
+    "error": "invalid_request"
+   }
+  },
+  {
+   "name": "field name in capitals",
+   "text": "{\"service\":\"chat\",\"customer_id\":\"c1\",\"input\":{\"MESSAGES\":[{\"role\":\"user\",\"content\":\"Hello\"}]},\"limits\":{\"max_output_tokens\":32,\"timeout_ms\":30000}}",
+   "expect": {
+    "error": "invalid_request"
+   }
+  },
+  {
+   "name": "top-level key in capitals",
+   "text": "{\"service\":\"chat\",\"Customer_Id\":\"c1\",\"input\":{\"messages\":[{\"role\":\"user\",\"content\":\"Hello\"}]},\"limits\":{\"max_output_tokens\":32,\"timeout_ms\":30000}}",
+   "expect": {
+    "error": "invalid_request"
+   }
+  },
+  {
+   "name": "known key twice, once in capitals",
+   "text": "{\"service\":\"chat\",\"customer_id\":\"c1\",\"input\":{\"messages\":[{\"role\":\"user\",\"content\":\"Hello\"}]},\"limits\":{\"max_output_tokens\":32,\"timeout_ms\":30000,\"TIMEOUT_MS\":600000}}",
+   "expect": {
+    "error": "invalid_request"
+   }
+  },
+  {
+   "name": "message role key in capitals",
+   "text": "{\"service\":\"chat\",\"customer_id\":\"c1\",\"input\":{\"messages\":[{\"Role\":\"user\",\"content\":\"Hello\"}]},\"limits\":{\"max_output_tokens\":32,\"timeout_ms\":30000}}",
+   "expect": {
+    "error": "invalid_request"
+   }
+  },
+  {
+   "name": "schema numbers keep one spelling: 1.0",
+   "text": "{\"service\":\"chat\",\"customer_id\":\"c1\",\"input\":{\"messages\":[{\"role\":\"user\",\"content\":\"Hello\"}]},\"limits\":{\"max_output_tokens\":32,\"timeout_ms\":30000},\"response_format\":{\"type\":\"json_schema\",\"json_schema\":{\"name\":\"a\",\"schema\":{\"type\":\"object\",\"x\":1.0}}}}",
+   "expect": {
+    "ok": true,
+    "canonical_contains": "\"x\":1}"
+   }
+  },
+  {
+   "name": "schema numbers keep one spelling: -0.0",
+   "text": "{\"service\":\"chat\",\"customer_id\":\"c1\",\"input\":{\"messages\":[{\"role\":\"user\",\"content\":\"Hello\"}]},\"limits\":{\"max_output_tokens\":32,\"timeout_ms\":30000},\"response_format\":{\"type\":\"json_schema\",\"json_schema\":{\"name\":\"a\",\"schema\":{\"type\":\"object\",\"x\":-0.0}}}}",
+   "expect": {
+    "ok": true,
+    "canonical_contains": "\"x\":0}"
+   }
+  },
+  {
+   "name": "schema numbers keep one spelling: 1E2",
+   "text": "{\"service\":\"chat\",\"customer_id\":\"c1\",\"input\":{\"messages\":[{\"role\":\"user\",\"content\":\"Hello\"}]},\"limits\":{\"max_output_tokens\":32,\"timeout_ms\":30000},\"response_format\":{\"type\":\"json_schema\",\"json_schema\":{\"name\":\"a\",\"schema\":{\"type\":\"object\",\"x\":1E2}}}}",
+   "expect": {
+    "ok": true,
+    "canonical_contains": "\"x\":100}"
+   }
+  },
+  {
+   "name": "schema numbers keep one spelling: 1e-7",
+   "text": "{\"service\":\"chat\",\"customer_id\":\"c1\",\"input\":{\"messages\":[{\"role\":\"user\",\"content\":\"Hello\"}]},\"limits\":{\"max_output_tokens\":32,\"timeout_ms\":30000},\"response_format\":{\"type\":\"json_schema\",\"json_schema\":{\"name\":\"a\",\"schema\":{\"type\":\"object\",\"x\":1e-7}}}}",
+   "expect": {
+    "ok": true,
+    "canonical_contains": "\"x\":1e-7}"
+   }
+  },
+  {
+   "name": "schema numbers keep one spelling: 1e21",
+   "text": "{\"service\":\"chat\",\"customer_id\":\"c1\",\"input\":{\"messages\":[{\"role\":\"user\",\"content\":\"Hello\"}]},\"limits\":{\"max_output_tokens\":32,\"timeout_ms\":30000},\"response_format\":{\"type\":\"json_schema\",\"json_schema\":{\"name\":\"a\",\"schema\":{\"type\":\"object\",\"x\":1e21}}}}",
+   "expect": {
+    "ok": true,
+    "canonical_contains": "\"x\":1e+21}"
+   }
+  },
+  {
+   "name": "schema numbers keep one spelling: 0.000001",
+   "text": "{\"service\":\"chat\",\"customer_id\":\"c1\",\"input\":{\"messages\":[{\"role\":\"user\",\"content\":\"Hello\"}]},\"limits\":{\"max_output_tokens\":32,\"timeout_ms\":30000},\"response_format\":{\"type\":\"json_schema\",\"json_schema\":{\"name\":\"a\",\"schema\":{\"type\":\"object\",\"x\":0.000001}}}}",
+   "expect": {
+    "ok": true,
+    "canonical_contains": "\"x\":0.000001}"
+   }
+  },
+  {
+   "name": "schema numbers keep one spelling: 2**53+1 is the double",
+   "text": "{\"service\":\"chat\",\"customer_id\":\"c1\",\"input\":{\"messages\":[{\"role\":\"user\",\"content\":\"Hello\"}]},\"limits\":{\"max_output_tokens\":32,\"timeout_ms\":30000},\"response_format\":{\"type\":\"json_schema\",\"json_schema\":{\"name\":\"a\",\"schema\":{\"type\":\"object\",\"x\":9007199254740993}}}}",
+   "expect": {
+    "ok": true,
+    "canonical_contains": "\"x\":9007199254740992}"
+   }
+  },
+  {
+   "name": "schema numbers keep one spelling: 2**64",
+   "text": "{\"service\":\"chat\",\"customer_id\":\"c1\",\"input\":{\"messages\":[{\"role\":\"user\",\"content\":\"Hello\"}]},\"limits\":{\"max_output_tokens\":32,\"timeout_ms\":30000},\"response_format\":{\"type\":\"json_schema\",\"json_schema\":{\"name\":\"a\",\"schema\":{\"type\":\"object\",\"x\":18446744073709551616}}}}",
+   "expect": {
+    "ok": true,
+    "canonical_contains": "\"x\":18446744073709552000}"
+   }
+  },
+  {
+   "name": "schema numbers keep one spelling: 123456789012345680000",
+   "text": "{\"service\":\"chat\",\"customer_id\":\"c1\",\"input\":{\"messages\":[{\"role\":\"user\",\"content\":\"Hello\"}]},\"limits\":{\"max_output_tokens\":32,\"timeout_ms\":30000},\"response_format\":{\"type\":\"json_schema\",\"json_schema\":{\"name\":\"a\",\"schema\":{\"type\":\"object\",\"x\":123456789012345680000}}}}",
+   "expect": {
+    "ok": true,
+    "canonical_contains": "\"x\":123456789012345680000}"
+   }
+  }
+ ],
+ "service": [
+  {
+   "name": "pool service",
+   "text": "{\"id\":\"chat\",\"version\":1,\"mode\":\"pool\",\"regions\":[\"test\"],\"required_labels\":[],\"price\":{\"asset\":\"credit:demo\",\"input\":\"2\",\"cached\":\"1\",\"cache_write\":\"2\",\"output\":\"3\",\"per\":1},\"max_attempts\":2,\"max_provider_cost\":\"10000\",\"max_output_tokens\":128,\"weights\":{\"cost\":1,\"latency\":0,\"reliability\":0,\"quality\":0},\"cost_scale\":\"10000\",\"latency_scale_ms\":1000,\"offerings\":[{\"id\":\"a\",\"provider\":\"ok\",\"model\":\"mock-model\",\"upstream_model\":\"mock-model\",\"region\":\"test\",\"labels\":[],\"enabled\":true,\"source\":\"byok\",\"max_input_tokens\":1024,\"max_output_tokens\":128,\"price\":{\"asset\":\"USD\",\"input\":\"1\",\"cached\":\"1\",\"cache_write\":\"1\",\"output\":\"1\",\"per\":1}}]}",
+   "expect": {
+    "ok": true
+   }
+  },
+  {
+   "name": "empty tier on a pool service",
+   "text": "{\"id\":\"chat\",\"version\":1,\"mode\":\"pool\",\"regions\":[\"test\"],\"required_labels\":[],\"price\":{\"asset\":\"credit:demo\",\"input\":\"2\",\"cached\":\"1\",\"cache_write\":\"2\",\"output\":\"3\",\"per\":1},\"max_attempts\":2,\"max_provider_cost\":\"10000\",\"max_output_tokens\":128,\"weights\":{\"cost\":1,\"latency\":0,\"reliability\":0,\"quality\":0},\"cost_scale\":\"10000\",\"latency_scale_ms\":1000,\"offerings\":[{\"id\":\"a\",\"provider\":\"ok\",\"model\":\"mock-model\",\"upstream_model\":\"mock-model\",\"region\":\"test\",\"labels\":[],\"enabled\":true,\"source\":\"byok\",\"max_input_tokens\":1024,\"max_output_tokens\":128,\"price\":{\"asset\":\"USD\",\"input\":\"1\",\"cached\":\"1\",\"cache_write\":\"1\",\"output\":\"1\",\"per\":1}}],\"tier\":\"\"}",
+   "expect": {
+    "error": "invalid_request"
+   }
+  },
+  {
+   "name": "empty model on a pool service",
+   "text": "{\"id\":\"chat\",\"version\":1,\"mode\":\"pool\",\"regions\":[\"test\"],\"required_labels\":[],\"price\":{\"asset\":\"credit:demo\",\"input\":\"2\",\"cached\":\"1\",\"cache_write\":\"2\",\"output\":\"3\",\"per\":1},\"max_attempts\":2,\"max_provider_cost\":\"10000\",\"max_output_tokens\":128,\"weights\":{\"cost\":1,\"latency\":0,\"reliability\":0,\"quality\":0},\"cost_scale\":\"10000\",\"latency_scale_ms\":1000,\"offerings\":[{\"id\":\"a\",\"provider\":\"ok\",\"model\":\"mock-model\",\"upstream_model\":\"mock-model\",\"region\":\"test\",\"labels\":[],\"enabled\":true,\"source\":\"byok\",\"max_input_tokens\":1024,\"max_output_tokens\":128,\"price\":{\"asset\":\"USD\",\"input\":\"1\",\"cached\":\"1\",\"cache_write\":\"1\",\"output\":\"1\",\"per\":1}}],\"model\":\"\"}",
+   "expect": {
+    "error": "invalid_request"
+   }
+  },
+  {
+   "name": "service key in capitals",
+   "text": "{\"id\":\"chat\",\"version\":1,\"mode\":\"pool\",\"regions\":[\"test\"],\"required_labels\":[],\"price\":{\"asset\":\"credit:demo\",\"input\":\"2\",\"cached\":\"1\",\"cache_write\":\"2\",\"output\":\"3\",\"per\":1},\"MAX_ATTEMPTS\":2,\"max_provider_cost\":\"10000\",\"max_output_tokens\":128,\"weights\":{\"cost\":1,\"latency\":0,\"reliability\":0,\"quality\":0},\"cost_scale\":\"10000\",\"latency_scale_ms\":1000,\"offerings\":[{\"id\":\"a\",\"provider\":\"ok\",\"model\":\"mock-model\",\"upstream_model\":\"mock-model\",\"region\":\"test\",\"labels\":[],\"enabled\":true,\"source\":\"byok\",\"max_input_tokens\":1024,\"max_output_tokens\":128,\"price\":{\"asset\":\"USD\",\"input\":\"1\",\"cached\":\"1\",\"cache_write\":\"1\",\"output\":\"1\",\"per\":1}}]}",
+   "expect": {
+    "error": "invalid_request"
+   }
+  },
+  {
+   "name": "offering key in capitals",
+   "text": "{\"id\":\"chat\",\"version\":1,\"mode\":\"pool\",\"regions\":[\"test\"],\"required_labels\":[],\"price\":{\"asset\":\"credit:demo\",\"input\":\"2\",\"cached\":\"1\",\"cache_write\":\"2\",\"output\":\"3\",\"per\":1},\"max_attempts\":2,\"max_provider_cost\":\"10000\",\"max_output_tokens\":128,\"weights\":{\"cost\":1,\"latency\":0,\"reliability\":0,\"quality\":0},\"cost_scale\":\"10000\",\"latency_scale_ms\":1000,\"offerings\":[{\"id\":\"a\",\"provider\":\"ok\",\"model\":\"mock-model\",\"Upstream_Model\":\"mock-model\",\"region\":\"test\",\"labels\":[],\"enabled\":true,\"source\":\"byok\",\"max_input_tokens\":1024,\"max_output_tokens\":128,\"price\":{\"asset\":\"USD\",\"input\":\"1\",\"cached\":\"1\",\"cache_write\":\"1\",\"output\":\"1\",\"per\":1}}]}",
+   "expect": {
+    "error": "invalid_request"
+   }
+  },
+  {
+   "name": "price key in capitals",
+   "text": "{\"id\":\"chat\",\"version\":1,\"mode\":\"pool\",\"regions\":[\"test\"],\"required_labels\":[],\"price\":{\"asset\":\"credit:demo\",\"input\":\"2\",\"cached\":\"1\",\"Cache_Write\":\"2\",\"output\":\"3\",\"per\":1},\"max_attempts\":2,\"max_provider_cost\":\"10000\",\"max_output_tokens\":128,\"weights\":{\"cost\":1,\"latency\":0,\"reliability\":0,\"quality\":0},\"cost_scale\":\"10000\",\"latency_scale_ms\":1000,\"offerings\":[{\"id\":\"a\",\"provider\":\"ok\",\"model\":\"mock-model\",\"upstream_model\":\"mock-model\",\"region\":\"test\",\"labels\":[],\"enabled\":true,\"source\":\"byok\",\"max_input_tokens\":1024,\"max_output_tokens\":128,\"price\":{\"asset\":\"USD\",\"input\":\"1\",\"cached\":\"1\",\"Cache_Write\":\"1\",\"output\":\"1\",\"per\":1}}]}",
+   "expect": {
+    "error": "invalid_request"
+   }
+  },
+  {
+   "name": "whole number written 2.0 in per",
+   "text": "{\"id\":\"chat\",\"version\":1,\"mode\":\"pool\",\"regions\":[\"test\"],\"required_labels\":[],\"price\":{\"asset\":\"credit:demo\",\"input\":\"2\",\"cached\":\"1\",\"cache_write\":\"2\",\"output\":\"3\",\"per\":1.0},\"max_attempts\":2,\"max_provider_cost\":\"10000\",\"max_output_tokens\":128,\"weights\":{\"cost\":1,\"latency\":0,\"reliability\":0,\"quality\":0},\"cost_scale\":\"10000\",\"latency_scale_ms\":1000,\"offerings\":[{\"id\":\"a\",\"provider\":\"ok\",\"model\":\"mock-model\",\"upstream_model\":\"mock-model\",\"region\":\"test\",\"labels\":[],\"enabled\":true,\"source\":\"byok\",\"max_input_tokens\":1024,\"max_output_tokens\":128,\"price\":{\"asset\":\"USD\",\"input\":\"1\",\"cached\":\"1\",\"cache_write\":\"1\",\"output\":\"1\",\"per\":1}}]}",
+   "expect": {
+    "ok": true
+   }
+  }
+ ]
+}
