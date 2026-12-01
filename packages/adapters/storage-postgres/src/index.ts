@@ -747,7 +747,9 @@ export class PostgresStore implements DataStore {
   /** Never redispatch an expired uncertain attempt. Operator resolution requires evidence. */
   async recover() {
     const rows = await this.pool.query(
-      "SELECT * FROM sr_requests WHERE deadline<now() AND billing='reserved'",
+      // Only the key: `SELECT *` also pulls each request's service, legs and route jsonb (about 6 KB a row; 50,000 expired
+      // requests after an outage were 300 MB on the worker's heap, against 2 MB for these columns).
+      "SELECT workspace,environment,customer,id FROM sr_requests WHERE deadline<now() AND billing='reserved' ORDER BY deadline,id",
     );
     for (const r of rows.rows) {
       const p: Principal = {
