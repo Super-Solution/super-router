@@ -91,6 +91,11 @@ type Options struct {
 	// platform pricing from API keys.
 	Mode   string
 	Logger *slog.Logger
+	// StreamStall is how long a streaming response may make no progress (one event write that is still not taken
+	// by the client) before the connection is cut and the provider call stopped. Default 30 s. A client that keeps
+	// the connection open but stops reading would otherwise hold the request, its provider call and its
+	// reservation until it closed, long past the request's own deadline.
+	StreamStall time.Duration
 }
 
 type handler struct {
@@ -352,9 +357,19 @@ func (h *handler) infer(w http.ResponseWriter, r *http.Request, p contracts.Prin
 	_ = json.Unmarshal(body, &probe)
 	var emit func(contracts.StreamEvent) error
 	streaming := false
+	arm := func() {}
 	if probe.Stream {
 		flusher, _ := w.(http.Flusher)
+		rc := http.NewResponseController(w)
+		stall := h.StreamStall
+		if stall <= 0 {
+			stall = 30 * time.Second
+		}
+		// Every write gets a fresh deadline, and the connection is left without one for the next request on it.
+		arm = func() { _ = rc.SetWriteDeadline(time.Now().Add(stall)) }
+		defer func() { _ = rc.SetWriteDeadline(time.Time{}) }()
 		emit = func(e contracts.StreamEvent) error {
+			arm()
 			if !streaming {
 				streaming = true
 				*requestID = e.RequestID
@@ -380,6 +395,7 @@ func (h *handler) infer(w http.ResponseWriter, r *http.Request, p contracts.Prin
 		}
 		// The stream is already open: end it with the failure as a final event.
 		code := errorOf(err).Code
+		arm()
 		_ = writeEvent(w, "request.failed", map[string]any{"type": "request.failed", "request_id": *requestID, "error": map[string]string{"code": code}})
 		if f, ok := w.(http.Flusher); ok {
 			f.Flush()

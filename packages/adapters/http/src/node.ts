@@ -73,6 +73,7 @@ export function toRequest(
 export async function writeResponse(
   res: ServerResponse,
   response: Response,
+  stallMs = 30_000,
 ): Promise<void> {
   const headers: Record<string, string | string[]> = {};
   response.headers.forEach((value, name) => {
@@ -91,12 +92,28 @@ export async function writeResponse(
     throw new Error("client_closed");
   });
   closed.catch(() => undefined);
+  let timer: NodeJS.Timeout | undefined;
+  let stallStart: () => void = () => undefined;
+  // A chunk that is not taken within `stallMs` ends the stream the same way a closed connection does.
+  const stalled = new Promise<never>((_, reject) => {
+    stallStart = () => {
+      timer = setTimeout(() => reject(new Error("client_closed")), stallMs);
+    };
+  });
+  stalled.catch(() => undefined);
   try {
     for (;;) {
       const { done, value } = await reader.read();
       if (done) break;
       if (res.destroyed) throw new Error("client_closed");
-      if (!res.write(value)) await Promise.race([once(res, "drain"), closed]);
+      if (!res.write(value)) {
+        stallStart();
+        try {
+          await Promise.race([once(res, "drain"), closed, stalled]);
+        } finally {
+          clearTimeout(timer);
+        }
+      }
     }
     res.end();
   } catch (error) {
@@ -130,5 +147,5 @@ export async function serve(
   } catch (error) {
     response = await (options.onError ?? defaultOnError)(error);
   }
-  await writeResponse(res, response);
+  await writeResponse(res, response, options.streamStallMs);
 }

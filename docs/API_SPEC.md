@@ -115,6 +115,8 @@ data: {"request_id":"req_demo","sequence":3,"execution_status":"succeeded","bill
 
 Terminal event 為 `request.completed` 或 `request.failed`，最多一個；連線遺失可能完全收不到 terminal，客戶端必須 GET 狀態。HTTP headers 送出後錯誤使用 SSE event，不假裝能改 HTTP status。首個 output delta 後禁止透明 fallback。連線斷開預設觸發取消意圖；上游取消不確定時進 unknown／pending。SSE completed 可以 billing pending，最終帳務由 GET 或 webhook 得知。
 
+客戶端保持連線但停止讀取時，一次寫入超過 30 秒仍未被取走，伺服器會中斷連線並取消上游呼叫（結果與連線遺失相同：請求停在 `unknown` 或 `partial`，預留額度保留給 reconciliation）。TypeScript、Go、Python 的伺服器都有這個上限（`streamStallMs`、`StreamStall`、`stream_stall`）；Rust 不會被卡住，它把事件排進佇列，上游照常跑完。
+
 ## 4. 管理 API
 
 下表集合路徑均在 `/v1/admin` 下；GET detail 採 `/{id}`、列表按共通分頁。POST create 回 201，明確 action 回 200 或處理中 202。

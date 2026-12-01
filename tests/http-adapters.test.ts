@@ -179,3 +179,42 @@ for (const mount of mounts) {
     }
   });
 }
+
+test("a client that stops reading does not hold a stream open: it is cut after streamStallMs and the body is cancelled", async () => {
+  let cancelled = false;
+  const chunk = new TextEncoder().encode("x".repeat(65536));
+  const server = createServer(
+    nodeListener(
+      async () =>
+        new Response(
+          new ReadableStream<Uint8Array>({
+            // 640 MB offered; a socket takes a few MB of it, then the writer waits for a client that never reads.
+            pull(controller) {
+              controller.enqueue(chunk);
+            },
+            cancel() {
+              cancelled = true;
+            },
+          }),
+          { headers: { "content-type": "text/event-stream" } },
+        ),
+      { streamStallMs: 300 },
+    ),
+  );
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  const net = await import("node:net");
+  const socket = net.connect((server.address() as AddressInfo).port, "127.0.0.1");
+  try {
+    await once(socket, "connect");
+    socket.pause();
+    socket.write("GET /s HTTP/1.1\r\nHost: x\r\n\r\n");
+    const deadline = Date.now() + 5000;
+    while (!cancelled && Date.now() < deadline) await new Promise((r) => setTimeout(r, 25));
+    assert.equal(cancelled, true, "the stalled stream was never cancelled");
+  } finally {
+    socket.destroy();
+    server.closeAllConnections();
+    server.close();
+  }
+});

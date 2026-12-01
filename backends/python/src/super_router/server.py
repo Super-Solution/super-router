@@ -27,6 +27,8 @@ from .router import DataStore, Router, publish_credit_rate_version
 from .routing import route
 
 MAX_BODY_BYTES = 256_000
+# A response write that the client still has not taken after this long ends the stream (see ``create_app``).
+STREAM_STALL_SECONDS = 30.0
 
 Scope = MutableMapping[str, Any]
 Receive = Callable[[], Awaitable[MutableMapping[str, Any]]]
@@ -74,8 +76,8 @@ class _ClientGone(Exception):
 class _Exchange:
     """One HTTP exchange: body reading with a size cap, response writing and disconnect detection."""
 
-    def __init__(self, receive: Receive, send: Send) -> None:
-        self._receive, self._send = receive, send
+    def __init__(self, receive: Receive, send: Send, stall: float = STREAM_STALL_SECONDS) -> None:
+        self._receive, self._send, self._stall = receive, send, stall
         self.disconnected = asyncio.Event()
         self.started = False
         self._watcher: asyncio.Task[None] | None = None
@@ -128,7 +130,13 @@ class _Exchange:
     async def write(self, chunk: bytes, more: bool = True) -> None:
         if self.disconnected.is_set():
             raise _ClientGone
-        await self._send({"type": "http.response.body", "body": chunk, "more_body": more})
+        try:
+            await asyncio.wait_for(self._send({"type": "http.response.body", "body": chunk, "more_body": more}), self._stall)
+        except asyncio.TimeoutError:
+            # A client that keeps the connection open but has stopped reading: treat it as gone, which stops the provider
+            # call. Otherwise the request, its provider call and its reservation wait for the client for as long as it likes.
+            self.disconnected.set()
+            raise _ClientGone from None
 
     async def json(self, status: int, value: Any, headers: list[tuple[str, str]] | None = None) -> None:
         raw = _dumps(value).encode()
@@ -176,9 +184,11 @@ def create_app(
     auth: Authenticator,
     mode: str = "self-host",
     logger: logging.Logger | None = None,
+    stream_stall: float = STREAM_STALL_SECONDS,
 ) -> Callable[[Scope, Receive, Send], Awaitable[None]]:
     """The ASGI application. ``mode`` is "self-host" (default) or "cloud"; cloud mode forbids bring-your-own-key
-    offerings and protects platform pricing from API keys."""
+    offerings and protects platform pricing from API keys. ``stream_stall`` is how long, in seconds, one response write may
+    wait for a client that has stopped reading before the stream is ended and the provider call stopped."""
     log = logger or _log
 
     async def app(scope: Scope, receive: Receive, send: Send) -> None:
@@ -197,7 +207,7 @@ def create_app(
         await _serve(scope, receive, send)
 
     async def _serve(scope: Scope, receive: Receive, send: Send) -> None:
-        x = _Exchange(receive, send)
+        x = _Exchange(receive, send, stream_stall)
         request_id = ""
         path = (scope.get("root_path", "") and scope["path"].removeprefix(scope["root_path"])) or scope["path"]
         method = scope["method"]
