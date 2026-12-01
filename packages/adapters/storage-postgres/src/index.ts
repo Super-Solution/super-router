@@ -57,6 +57,7 @@ export class PostgresStore implements DataStore {
         [4, "004_integration_bindings.sql"],
         [5, "005_checkouts.sql"],
         [6, "006_window_limits.sql"],
+        [7, "007_request_indexes.sql"],
       ] as const) {
         const done = await c.query(
           "SELECT 1 FROM sr_migrations WHERE version=$1",
