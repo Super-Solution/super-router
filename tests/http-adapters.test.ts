@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { once } from "node:events";
 import { createServer, type Server } from "node:http";
-import type { AddressInfo } from "node:net";
+import { connect, type AddressInfo } from "node:net";
 import express from "express";
 import Fastify from "fastify";
 import { nodeListener } from "@supersolutions/super-router-fetch-adapters/node";
@@ -260,6 +260,46 @@ test("nodeListener: a response stream that fails costs that connection, not the 
     await second.text().catch(() => undefined);
   } finally {
     process.off("unhandledRejection", onUnhandled);
+    server.closeAllConnections();
+    server.close();
+  }
+});
+
+test("nodeListener: a request target that starts with // is a path, and one that names no URL is a 400", async () => {
+  const seen: string[] = [];
+  const server = createServer(
+    nodeListener((request) => {
+      seen.push(new URL(request.url).pathname);
+      return new Response("ok");
+    }),
+  );
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  const { port } = server.address() as AddressInfo;
+  const send = async (target: string) => {
+    const socket = connect(port, "127.0.0.1");
+    await once(socket, "connect");
+    socket.write(
+      `GET ${target} HTTP/1.1\r\nHost: 127.0.0.1:${port}\r\nConnection: close\r\n\r\n`,
+    );
+    let reply = "";
+    socket.on("data", (d) => (reply += d));
+    await once(socket, "close");
+    return reply;
+  };
+  try {
+    // `//host/path` is not "host `host`, path `/path`": a proxy in front sees the path as sent, so must the handler.
+    assert.match(await send("//host/path"), /^HTTP\/1.1 200/);
+    assert.match(await send("//"), /^HTTP\/1.1 200/);
+    assert.deepEqual(seen, ["//host/path", "//"]);
+    for (const bad of ["http://", "http://["]) {
+      const reply = await send(bad);
+      assert.match(reply, /^HTTP\/1.1 400/);
+      assert.match(reply, /"bad_request"/);
+    }
+    assert.equal(seen.length, 2, "the handler never saw the bad targets");
+    assert.match(await send("/after"), /^HTTP\/1.1 200/);
+  } finally {
     server.closeAllConnections();
     server.close();
   }

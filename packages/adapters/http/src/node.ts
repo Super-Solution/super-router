@@ -61,12 +61,34 @@ export function toRequest(
     init.duplex = "half";
   }
   return new Request(
-    new URL(
+    requestUrl(
       options.url ?? req.url ?? "/",
       options.origin ?? "http://localhost",
     ),
     init,
   );
+}
+
+/** A request target that names no URL (`//`, `http://`, `http://[`): the client's mistake, answered with 400. */
+export class BadRequestTargetError extends Error {
+  constructor(target: string) {
+    super(`Not a request target: ${JSON.stringify(target.slice(0, 80))}`);
+    this.name = "BadRequestTargetError";
+  }
+}
+
+/**
+ * The URL a request target names. An origin-form target (`/path?query`) stays a path under `origin` even when it
+ * starts with `//`: `new URL("//host/path", origin)` would read it as a host and a path, so `//x/v1/inferences` would
+ * be routed as `/v1/inferences` while a proxy or firewall in front of the server saw a different path.
+ */
+function requestUrl(target: string, origin: string): URL {
+  try {
+    if (target.startsWith("/")) return new URL(new URL(origin).origin + target);
+    return new URL(target, origin);
+  } catch {
+    throw new BadRequestTargetError(target);
+  }
 }
 
 /** Write a web `Response` to a Node response: headers are flushed immediately, the body streams with backpressure. */
@@ -155,7 +177,13 @@ export async function serve(
   try {
     response = await handler(toRequest(req, res, options));
   } catch (error) {
-    response = await (options.onError ?? defaultOnError)(error);
+    response =
+      error instanceof BadRequestTargetError
+        ? new Response(JSON.stringify({ error: { code: "bad_request" } }), {
+            status: 400,
+            headers: { "content-type": "application/json" },
+          })
+        : await (options.onError ?? defaultOnError)(error);
   }
   await writeResponse(res, response, options.streamStallMs);
 }
