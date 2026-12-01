@@ -182,6 +182,12 @@ export async function startRouter(
 
   // Local-only switch for the mock providers' behaviour, guarded by the owner key.
   const server = createServer(async (req, res) => {
+    // Only a path names a page here: anything else (`//`, `http://[`) makes `new URL` throw, and a rejected listener ends the process.
+    if (!/^\/(?![/\\])/.test(req.url ?? "/")) {
+      res.writeHead(400, { "Content-Type": "application/json" });
+      res.end('{"error":"bad_request"}');
+      return;
+    }
     const path = new URL(req.url ?? "/", "http://localhost").pathname;
     if (path !== "/__dev/scenario") return handle(req, res);
     const token = (req.headers.authorization ?? "").replace(/^Bearer /, "");

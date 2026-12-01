@@ -173,6 +173,12 @@ export async function startConsole(options: { quiet?: boolean } = {}) {
   };
 
   const server = createServer(async (req, res) => {
+    // Only a path names a page here: anything else (`//`, `http://[`) makes `new URL` throw, and a rejected listener ends the process.
+    if (!/^\/(?![/\\])/.test(req.url ?? "/")) {
+      res.writeHead(400, { "Content-Type": "application/json" });
+      res.end('{"error":"bad_request"}');
+      return;
+    }
     const url = new URL(req.url ?? "/", "http://localhost");
     try {
       assertLocal(req, PORTS.console);
