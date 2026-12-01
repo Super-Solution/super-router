@@ -207,7 +207,7 @@ test("a body that is not valid UTF-8 or starts with a byte order mark is invalid
       ),
     );
   const content = JSON.stringify(demoInput).split(
-    JSON.stringify(demoInput.input.messages[0].content),
+    JSON.stringify(demoInput.input.messages[0]!.content),
   );
   assert.equal(content.length, 2, "the fixture's message text must be unique");
   const post = (body: Buffer, idem: string) =>
@@ -219,7 +219,7 @@ test("a body that is not valid UTF-8 or starts with a byte order mark is invalid
           "idempotency-key": idem,
           "content-type": "application/json",
         },
-        body,
+        body: new Uint8Array(body),
       }),
     );
   const cases: [string, Buffer][] = [
@@ -244,4 +244,33 @@ test("a body that is not valid UTF-8 or starts with a byte order mark is invalid
     );
   }
   assert.equal((await post(Buffer.from(valid), "utf8-ok")).status, 200);
+});
+
+test("an Idempotency-Key holding anything but printable ASCII counts as missing, as in every other backend", async () => {
+  const { handler, key } = await fixture();
+  const body = JSON.stringify(demoInput);
+  const post = (idem: string) => {
+    const headers = new Headers({
+      authorization: "Bearer " + key,
+      "content-type": "application/json",
+    });
+    headers.set("idempotency-key", idem);
+    return handler(
+      new Request("http://localhost/v1/inferences", {
+        method: "POST",
+        headers,
+        body,
+      }),
+    );
+  };
+  // fetch Headers hold bytes as Latin-1 characters; "\u00e9" is the single byte 0xE9 a Node client sends for "é".
+  for (const idem of ["caf\u00e9", "\u00ff"]) {
+    const response = await post(idem);
+    assert.equal(response.status, 400, idem);
+    assert.equal(
+      ((await response.json()) as any).error.code,
+      "missing_idempotency_key",
+    );
+  }
+  assert.equal((await post("plain key.1")).status, 200);
 });

@@ -155,6 +155,7 @@ func TestErrors(t *testing.T) {
 		{"no key", "POST", "/v1/inferences", "", "k", payload, 401, "invalid_key"},
 		{"wrong key", "POST", "/v1/inferences", "nope", "k", payload, 401, "invalid_key"},
 		{"no idempotency key", "POST", "/v1/inferences", "owner-key", "", payload, 400, "missing_idempotency_key"},
+		{"idempotency key with non-ASCII bytes", "POST", "/v1/inferences", "owner-key", "caf\xc3\xa9", payload, 400, "missing_idempotency_key"},
 		{"not json", "POST", "/v1/inferences", "owner-key", "k", "{", 400, "invalid_json"},
 		{"unknown field", "POST", "/v1/inferences", "owner-key", "k", strings.Replace(body, "%s", `,"extra":1`, 1), 400, "invalid_request"},
 		{"scope", "POST", "/v1/inferences", "reader-key", "k", payload, 403, "scope_denied"},

@@ -140,6 +140,9 @@ func (h *handler) route(w http.ResponseWriter, r *http.Request, requestID *strin
 		return err
 	}
 	key := r.Header.Get("Idempotency-Key")
+	if !visibleASCII(key) {
+		key = "" // other bytes would be stored differently by each runtime (and Postgres refuses invalid UTF-8)
+	}
 	if r.Method == http.MethodPost && key == "" {
 		return contracts.NewError("missing_idempotency_key", 400)
 	}
@@ -431,6 +434,16 @@ func writeEvent(w io.Writer, kind string, data map[string]any) error {
 	}
 	_, err = fmt.Fprintf(w, "event: %s\ndata: %s\n\n", kind, bytes.TrimRight(raw, "\n"))
 	return err
+}
+
+// visibleASCII reports whether s holds only tabs and printable ASCII, the header text every backend accepts.
+func visibleASCII(s string) bool {
+	for i := 0; i < len(s); i++ {
+		if c := s[i]; c != '\t' && (c < 0x20 || c > 0x7e) {
+			return false
+		}
+	}
+	return true
 }
 
 func readBody(w http.ResponseWriter, r *http.Request) ([]byte, error) {

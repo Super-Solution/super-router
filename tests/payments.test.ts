@@ -41,7 +41,7 @@ test("HMAC rejects tampered bodies, stale timestamps and missing signatures", ()
 test("a forged signature header is a 401 for every shape, never a server error", () => {
   const raw = Buffer.from('{"id":1}');
   const t = Math.floor(Date.now() / 1000);
-  const good = sign(raw).split("v1=")[1];
+  const good = sign(raw).split("v1=")[1]!;
   const denied = (e: unknown) =>
     e instanceof Error && (e as { code?: string }).code === "invalid_signature";
   // 64 and 64-byte-equivalent multibyte values have the same string length as a real signature but not

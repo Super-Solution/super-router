@@ -204,13 +204,17 @@ test("a client that stops reading does not hold a stream open: it is cut after s
   server.listen(0, "127.0.0.1");
   await once(server, "listening");
   const net = await import("node:net");
-  const socket = net.connect((server.address() as AddressInfo).port, "127.0.0.1");
+  const socket = net.connect(
+    (server.address() as AddressInfo).port,
+    "127.0.0.1",
+  );
   try {
     await once(socket, "connect");
     socket.pause();
     socket.write("GET /s HTTP/1.1\r\nHost: x\r\n\r\n");
     const deadline = Date.now() + 5000;
-    while (!cancelled && Date.now() < deadline) await new Promise((r) => setTimeout(r, 25));
+    while (!cancelled && Date.now() < deadline)
+      await new Promise((r) => setTimeout(r, 25));
     assert.equal(cancelled, true, "the stalled stream was never cancelled");
   } finally {
     socket.destroy();

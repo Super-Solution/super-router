@@ -283,7 +283,10 @@ export function createRouterHandler(
           scopes: principal.scopes,
           service_ids: principal.service_ids ?? null,
         });
-      const key = req.headers.get("idempotency-key") ?? "";
+      // Visible ASCII only (what the Rust server's header parser accepts): a key holding other bytes would be
+      // stored differently by each runtime, so it counts as missing everywhere.
+      const rawKey = req.headers.get("idempotency-key") ?? "";
+      const key = /^[\t\x20-\x7e]*$/.test(rawKey) ? rawKey : "";
       if (req.method === "POST" && !key)
         throw new RouterError("missing_idempotency_key");
       if (control) {

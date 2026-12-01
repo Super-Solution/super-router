@@ -27,6 +27,8 @@ from .router import DataStore, Router, publish_credit_rate_version
 from .routing import route
 
 MAX_BODY_BYTES = 256_000
+# POST /v1/inferences and the routing dry run carry whole conversations, tool schemas and images (API_SPEC.md: 4 MB).
+MAX_INFERENCE_BODY_BYTES = 4_000_000
 # A response write that the client still has not taken after this long ends the stream (see ``create_app``).
 STREAM_STALL_SECONDS = 30.0
 
@@ -82,8 +84,8 @@ class _Exchange:
         self.started = False
         self._watcher: asyncio.Task[None] | None = None
 
-    async def read_body(self, declared: int | None) -> bytes:
-        if declared is not None and declared > MAX_BODY_BYTES:
+    async def read_body(self, declared: int | None, limit: int = MAX_BODY_BYTES) -> bytes:
+        if declared is not None and declared > limit:
             raise RouterError("body_too_large", 413)
         chunks: list[bytes] = []
         size = 0
@@ -94,7 +96,7 @@ class _Exchange:
                 raise _ClientGone
             chunk = message.get("body", b"")
             size += len(chunk)
-            if size > MAX_BODY_BYTES:
+            if size > limit:
                 raise RouterError("body_too_large", 413)
             chunks.append(chunk)
             if not message.get("more_body"):
@@ -219,6 +221,8 @@ def create_app(
             token = headers.get("authorization", "").removeprefix("Bearer ")
             principal = await auth.authenticate(token)
             key = headers.get("idempotency-key", "")
+            if not key.isascii() or any(c != "\t" and not " " <= c <= "~" for c in key):
+                key = ""  # other bytes would be stored differently by each runtime: the key counts as missing
             if method == "POST" and not key:
                 raise RouterError("missing_idempotency_key", 400)
             declared = headers.get("content-length")
@@ -250,8 +254,8 @@ def create_app(
     async def _route(x: _Exchange, method: str, path: str, p: Principal, key: str, body_length: int | None) -> str:
         segments = path.strip("/").split("/")
 
-        async def body() -> Any:
-            raw = await x.read_body(body_length)
+        async def body(limit: int = MAX_BODY_BYTES) -> Any:
+            raw = await x.read_body(body_length, limit)
             x.watch()
             return _parse_json(raw)
 
@@ -273,7 +277,7 @@ def create_app(
             ]
             await x.json(200, {"data": data, "next_cursor": None})
         elif method == "POST" and path == "/v1/inferences":
-            return await _infer(x, p, await body(), key)
+            return await _infer(x, p, await body(MAX_INFERENCE_BODY_BYTES), key)
         elif len(segments) in (3, 4) and segments[0] == "v1" and segments[1] == "requests":
             id = segments[2]
             if len(segments) == 4 and segments[3] == "cancel" and method == "POST":
@@ -318,7 +322,7 @@ def create_app(
             await x.json(201, await store.publish(p, service, mode))
         elif method == "POST" and path == "/v1/admin/routing/dry-run":
             need("routing:write")
-            inv = parse_invocation(await body())
+            inv = parse_invocation(await body(MAX_INFERENCE_BODY_BYTES))
             service = await store.get_service(p, inv["service"], inv.get("service_version"))
             candidates, excluded = route(service, inv)
             await x.json(

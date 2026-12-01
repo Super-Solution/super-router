@@ -131,7 +131,9 @@ test("raw JSON text parses to the verdicts in text.v1.json", () => {
       for (const key of ["max_output_tokens", "timeout_ms"])
         if (`limits.${key}` in c.expect)
           assert.equal(
-            (r.data as { limits: Record<string, number> }).limits[key],
+            (r.data as unknown as { limits: Record<string, number> }).limits[
+              key
+            ],
             c.expect[`limits.${key}`],
             c.name,
           );

@@ -82,7 +82,7 @@ def _well_formed(value: Any, depth: int = 0) -> bool:
 
 
 def _json_depth(value: Any, limit: int) -> bool:
-    """Every value at most ``limit`` containers deep, as the TypeScript reference counts (a scalar counts as a level)."""
+    """Every value at most ``limit`` containers deep, as the TypeScript reference counts (a scalar is a level)."""
     if limit < 0:
         return False
     if isinstance(value, list):
