@@ -90,6 +90,17 @@ async def test_sse_oversized_frame():
         [f async for f in read_sse(chunked(b"data: " + b"a" * (MAX_FRAME_BYTES + 1) + b"\n\n", 65536))]
 
 
+async def test_sse_long_line_in_tiny_chunks_is_searched_once():
+    # Searching the whole buffer for a newline on every chunk took 11 seconds for a 1.9 MB line in 4-byte chunks.
+    import time
+
+    data = b"data: " + b"a" * 1_900_000 + b"\n\n"
+    started = time.perf_counter()
+    got = [f.data async for f in read_sse(chunked(data, 4))]
+    assert got == ["a" * 1_900_000]
+    assert time.perf_counter() - started < 3
+
+
 async def test_sse_oversized_line_without_newline():
     with pytest.raises(FrameTooLarge):
         [f async for f in read_sse(chunked(b"a" * (MAX_FRAME_BYTES + 1), 65536))]
