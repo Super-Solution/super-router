@@ -33,7 +33,7 @@
 | Method / path | Scope | 說明 |
 | --- | --- | --- |
 | `GET /v1/services` | invoke | 可呼叫的已發布 Services，不暴露管理設定與成本 |
-| `GET /v1/services/{id}` | invoke | 能力、輸入限制、售價摘要、active version |
+| `GET /v1/services/{id}` | invoke | 能力、輸入限制、售價摘要、active version。設計項目，尚未實作：四個伺服器只有清單 `GET /v1/services`，單一 Service 回 404 |
 | `GET /v1/models` | invoke | 已授權的公開模型資訊。只有 Super Router Cloud 提供；自架的四個伺服器（TypeScript、Go、Rust、Python）沒有這個端點，回 404 |
 | `POST /v1/inferences` | invoke | 執行 Service，支援 JSON／SSE |
 | `GET /v1/requests/{id}` | invoke 或 operations:read | 本 key 可見的請求狀態；管理員額外取得 trace |
@@ -120,6 +120,8 @@ Terminal event 為 `request.completed` 或 `request.failed`，最多一個；連
 ## 4. 管理 API
 
 下表集合路徑均在 `/v1/admin` 下；GET detail 採 `/{id}`、列表按共通分頁。POST create 回 201，明確 action 回 200 或處理中 202。
+
+下表是各階段的設計範圍，不是目前已實作的路徑清單。已實作的管理路徑與形狀以 [`docs/generated/openapi.json`](generated/openapi.json) 為準（例如發布版本是 `POST /v1/admin/service-versions`，不是下表的 `/services/{id}/versions`）。
 
 | 資源／動作 | Methods | Scope / 階段 |
 | --- | --- | --- |
