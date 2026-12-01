@@ -56,6 +56,10 @@ backends/rust
   candidate is cooling; off by default (`conformance/health.v1.json`, Rust and Go only). `ProviderCapabilities::structured_output` says
   whether a provider writes a `response_format` schema; a provider that ends an answer by content policy emits
   completion `filtered` and the result's `finish_reason` is `content_filter`. The health book is Rust and Go only.
+- **Exposure.** `ADDR` defaults to `127.0.0.1:3410`, and the binary has no TLS and no limit on how long a client may
+  take to send its request head: a connection that sends half a header stays open. The Go port closes it after 10 s,
+  the TypeScript server (Node's default) after about 90 s. To serve anything beyond localhost, put a reverse proxy
+  in front that terminates TLS and enforces header and body timeouts.
 - **Time is milliseconds since the epoch** (`i64`) at every port, so no date library is needed in the core.
 - **Money is `BigInt` and decimal strings**, never floats. Scores are `f64` and match the reference bit for bit.
 - Internal failures (`StoreError::Internal`) never reach a customer; they surface as `internal_error` or, once funds
