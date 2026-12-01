@@ -56,6 +56,14 @@ async def test_scenario(store, scenario):
 
 
 @pytest.mark.anyio
+async def test_text_columns_come_back_as_text(store):
+    # A SQL_ASCII database makes psycopg return ``bytes`` for text unless the client encoding is pinned to UTF8.
+    async with store.db.transaction() as tx:
+        row = await tx.fetch_one("SELECT 'é'::text AS t")
+    assert row == {"t": "é"}
+
+
+@pytest.mark.anyio
 async def test_migrate_is_idempotent(store):
     await store.migrate()
 
