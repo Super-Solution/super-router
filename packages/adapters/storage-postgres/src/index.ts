@@ -60,6 +60,7 @@ export class PostgresStore implements DataStore {
         [7, "007_request_indexes.sql"],
         [8, "008_reservation_indexes.sql"],
         [9, "009_expiry_index.sql"],
+        [10, "010_refund_index.sql"],
       ] as const) {
         const done = await c.query(
           "SELECT 1 FROM sr_migrations WHERE version=$1",
