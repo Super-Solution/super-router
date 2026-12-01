@@ -24,6 +24,7 @@ test("the queries that grow with request history are served by indexes", async (
       "sr_requests_customer_time",
       "sr_buckets_account",
       "sr_entitlements_bucket",
+      "sr_buckets_expiring",
     ])
       assert.ok(names.includes(name), name + " is missing");
   } finally {
