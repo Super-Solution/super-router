@@ -34,7 +34,7 @@
 | --- | --- | --- |
 | `GET /v1/services` | invoke | 可呼叫的已發布 Services，不暴露管理設定與成本 |
 | `GET /v1/services/{id}` | invoke | 能力、輸入限制、售價摘要、active version |
-| `GET /v1/models` | invoke | 已授權的公開模型資訊 |
+| `GET /v1/models` | invoke | 已授權的公開模型資訊。只有 Super Router Cloud 提供；自架的四個伺服器（TypeScript、Go、Rust、Python）沒有這個端點，回 404 |
 | `POST /v1/inferences` | invoke | 執行 Service，支援 JSON／SSE |
 | `GET /v1/requests/{id}` | invoke 或 operations:read | 本 key 可見的請求狀態；管理員額外取得 trace |
 | `POST /v1/requests/{id}/cancel` | invoke | 請求取消；202 表示已接受，非上游停止或退款完成 |
