@@ -68,7 +68,7 @@ pub trait GrantSink: Send + Sync {
 }
 
 #[cfg(feature = "router")]
-/// A sink for any router [`DataStore`]: a grant becomes `DataStore::grant` on the `customer_sale` leg.
+/// A sink for any router [`DataStore`](super_router_router::DataStore): a grant becomes `DataStore::grant` on the `customer_sale` leg.
 ///
 /// The trait's grant has no bucket kind, so everything lands as the store's default kind; a host that needs
 /// [`GrantKind::Promotion`] to be spent first (the PostgreSQL store's `GrantOptions`) writes its own sink.
