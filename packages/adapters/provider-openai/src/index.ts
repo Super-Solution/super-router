@@ -7,6 +7,13 @@ import {
   type Invocation,
   type Offering,
 } from "@supersolutions/super-router-contracts";
+/** Text of a delta frame: absent or null is empty (as in the Go and Rust adapters), anything but a string is refused. */
+function deltaText(value: unknown): string {
+  if (value === undefined || value === null) return "";
+  if (typeof value !== "string")
+    throw new ProviderError(false, false, "invalid_upstream_event");
+  return value;
+}
 export function normalizeOpenAI(raw: Record<string, any>) {
   const input = raw.input_tokens,
     cached = raw.input_tokens_details?.cached_tokens ?? 0,
@@ -176,7 +183,7 @@ export class OpenAIProvider implements Provider {
       if (e === null || typeof e !== "object")
         throw new ProviderError(false, false, "invalid_upstream_event");
       if (e.type === "response.output_text.delta")
-        yield { type: "delta" as const, text: String(e.delta) };
+        yield { type: "delta" as const, text: deltaText(e.delta) };
       if (
         e.type === "response.output_item.added" &&
         e.item?.type === "function_call"
@@ -231,7 +238,8 @@ export class OpenAIProvider implements Provider {
         yield {
           type: "usage" as const,
           usage: normalizeOpenAI(e.response.usage),
-          upstream_id: e.response.id,
+          upstream_id:
+            typeof e.response.id === "string" ? e.response.id : undefined,
         };
         terminal = true;
         yield {

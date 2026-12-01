@@ -11,7 +11,7 @@ from typing import Any
 import httpx
 
 from ..contracts import Delta, Done, ProviderError, ProviderEvent, Usage, valid_meters
-from ._http import KeySource, as_dict, counter, make_client, open_stream, resolve_key
+from ._http import KeySource, as_dict, counter, delta_text, make_client, open_stream, resolve_key
 
 _USAGE_FIELDS = ("input_tokens", "output_tokens", "cache_read_input_tokens", "cache_creation_input_tokens")
 
@@ -92,7 +92,7 @@ class AnthropicProvider:
                 elif kind == "content_block_delta":
                     delta = as_dict(e.get("delta"))
                     if delta.get("type") == "text_delta":
-                        yield Delta(str(delta.get("text", "")))
+                        yield Delta(delta_text(delta.get("text")))
                 elif kind == "message_delta":
                     if current is not None:
                         # message_delta carries the final counters; they overwrite what message_start reported.

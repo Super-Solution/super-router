@@ -166,8 +166,8 @@ func (p *Provider) Invoke(ctx context.Context, in contracts.Invocation, offering
 		var e struct {
 			Type    string `json:"type"`
 			Message struct {
-				ID    string `json:"id"`
-				Usage *usage `json:"usage"`
+				ID    json.RawMessage `json:"id"`
+				Usage *usage          `json:"usage"`
 			} `json:"message"`
 			Index        json.RawMessage `json:"index"`
 			ContentBlock struct {
@@ -191,7 +191,7 @@ func (p *Provider) Invoke(ctx context.Context, in contracts.Invocation, offering
 		position, positioned := safeIndex(e.Index)
 		switch e.Type {
 		case "message_start":
-			current, id = e.Message.Usage, e.Message.ID
+			current, id = e.Message.Usage, idText(e.Message.ID)
 		case "content_block_start":
 			if e.ContentBlock.Type != "tool_use" {
 				return nil

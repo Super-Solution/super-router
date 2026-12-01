@@ -160,8 +160,8 @@ func (p *Provider) Invoke(ctx context.Context, in contracts.Invocation, offering
 				Name   json.RawMessage `json:"name"`
 			} `json:"item"`
 			Response struct {
-				ID    string `json:"id"`
-				Usage *usage `json:"usage"`
+				ID    json.RawMessage `json:"id"`
+				Usage *usage          `json:"usage"`
 			} `json:"response"`
 		}
 		if json.Unmarshal([]byte(f.Data), &e) != nil {
@@ -216,7 +216,7 @@ func (p *Provider) Invoke(ctx context.Context, in contracts.Invocation, offering
 			if !ok {
 				return perr(false, false, "invalid_usage")
 			}
-			if err := emit(contracts.ProviderEvent{Type: "usage", Usage: meters, UpstreamID: e.Response.ID}); err != nil {
+			if err := emit(contracts.ProviderEvent{Type: "usage", Usage: meters, UpstreamID: idText(e.Response.ID)}); err != nil {
 				return err
 			}
 			terminal = true

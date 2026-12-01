@@ -75,7 +75,10 @@ async def test_sse_byte_order_mark_opens_the_stream_and_only_the_stream(size):
     assert [f.data async for f in read_sse(chunked(first, size))] == ["a\nb"]
     # The second mark is data, so the first line of that event is not a data line.
     assert [f.data async for f in read_sse(chunked(bom + bom + b"data: a\n\ndata: b\n\n", size))] == ["b"]
-    assert [f.data async for f in read_sse(chunked(b"data: a\n\n" + bom + b"data: b\n\ndata: c\n\n", size))] == ["a", "c"]
+    assert [f.data async for f in read_sse(chunked(b"data: a\n\n" + bom + b"data: b\n\ndata: c\n\n", size))] == [
+        "a",
+        "c",
+    ]
 
 
 async def test_sse_unterminated_frame_is_dropped():
@@ -406,3 +409,64 @@ async def test_anthropic_delta_may_complete_the_counters():
         invocation(),
     )
     assert events[0] == Usage({"input": 7, "cached": 0, "cache_write": 0, "output": 4}, "m")
+
+
+# --- a delta frame whose text is not a string ---------------------------------------------------------------------
+
+OPENAI_DONE = frame(
+    json.dumps(
+        {"type": "response.completed", "response": {"id": "r", "usage": {"input_tokens": 1, "output_tokens": 1}}}
+    )
+)
+ANTHROPIC_HEAD = [
+    frame(
+        json.dumps({"type": "message_start", "message": {"id": "m", "usage": {"input_tokens": 1, "output_tokens": 1}}})
+    ),
+    frame(json.dumps({"type": "content_block_start", "index": 0, "content_block": {"type": "text", "text": ""}})),
+]
+ANTHROPIC_TAIL = [
+    frame(json.dumps({"type": "message_delta", "delta": {"stop_reason": "end_turn"}, "usage": {"output_tokens": 1}})),
+    frame(json.dumps({"type": "message_stop"})),
+]
+
+
+def openai_delta(**fields):
+    return stream(frame(json.dumps({"type": "response.output_text.delta", **fields})), OPENAI_DONE)
+
+
+def anthropic_delta(**fields):
+    body = {"type": "content_block_delta", "index": 0, "delta": {"type": "text_delta", **fields}}
+    return stream(*ANTHROPIC_HEAD, frame(json.dumps(body)), *ANTHROPIC_TAIL)
+
+
+@pytest.mark.parametrize("fields", [{}, {"delta": None}, {"delta": ""}])
+async def test_openai_delta_without_text_is_empty(fields):
+    events = await collect(openai(openai_delta(**fields)), invocation())
+    assert [e.text for e in events if isinstance(e, Delta)] == [""]
+
+
+@pytest.mark.parametrize("value", [7, False, {"a": 1}, ["x"]])
+async def test_openai_delta_that_is_not_text_is_refused(value):
+    assert await failure(openai(openai_delta(delta=value))) == (False, False, "invalid_upstream_event")
+
+
+@pytest.mark.parametrize("fields", [{}, {"text": None}, {"text": ""}])
+async def test_anthropic_delta_without_text_is_empty(fields):
+    events = await collect(anthropic(anthropic_delta(**fields)), invocation())
+    assert [e.text for e in events if isinstance(e, Delta)] == [""]
+
+
+@pytest.mark.parametrize("value", [7, False, {"a": 1}, ["x"]])
+async def test_anthropic_delta_that_is_not_text_is_refused(value):
+    assert await failure(anthropic(anthropic_delta(text=value))) == (False, False, "invalid_upstream_event")
+
+
+@pytest.mark.parametrize("value", [7, None, {"a": 1}])
+async def test_an_upstream_id_that_is_not_a_string_is_dropped(value):
+    done = frame(
+        json.dumps(
+            {"type": "response.completed", "response": {"id": value, "usage": {"input_tokens": 1, "output_tokens": 1}}}
+        )
+    )
+    events = await collect(openai(stream(done)), invocation())
+    assert [e.upstream_id for e in events if isinstance(e, Usage)] == [None]
