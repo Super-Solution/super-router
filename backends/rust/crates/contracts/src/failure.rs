@@ -139,7 +139,7 @@ pub const RETRY_AFTER_MAX_MS: u64 = 86_400_000;
 /// down, anything above [`RETRY_AFTER_MAX_MS`] capped. The HTTP-date form is not read (`None`): it needs a clock the
 /// provider crate does not have, and the APIs this router talks to send seconds.
 pub fn parse_retry_after(value: &str) -> Option<u64> {
-    let v = value.trim();
+    let v = value.trim_matches([' ', '\t']); // spaces and tabs only: `trim` would also drop U+00A0, U+0085, form feed...
     let (whole, fraction) = match v.split_once('.') {
         Some((w, f)) => (w, f),
         None => (v, ""),

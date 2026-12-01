@@ -13,7 +13,8 @@ const file = join(dirname(fileURLToPath(import.meta.url)), "..", "conformance", 
 const CAP = 86_400_000;
 
 function read(value) {
-  const v = value.trim();
+  // Only spaces and tabs are trimmed: the header grammar allows nothing else around the value (no U+00A0, U+2028, U+FEFF, form feed).
+  const v = value.replace(/^[ \t]+|[ \t]+$/g, "");
   if (!/^\d+(\.\d+)?$/.test(v)) return null;
   const [whole, fraction = ""] = v.split(".");
   const ms = BigInt(whole) * 1000n + BigInt((fraction + "000").slice(0, 3));
@@ -25,6 +26,7 @@ const inputs = [
   "86400", "86401", "999999999", "99999999999999999999999", "86400.999",
   "", " ", "-1", "+5", "1e3", "abc", "5s", "5 seconds", "1.", ".5", "1.2.3", "1,5",
   "Wed, 21 Oct 2026 07:28:00 GMT", "2026-10-21T07:28:00Z", "0x10", "٣",
+  "\u00a05", "5\u00a0", "\u20285", "5\u3000", "\ufeff5", "\f5", "5\v", "\u00855", "\n5", "5\r",
 ];
 
 const cases = inputs.map((header) => ({ header, expect_ms: read(header) }));

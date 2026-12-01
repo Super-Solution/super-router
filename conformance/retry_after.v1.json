@@ -133,6 +133,46 @@
   {
    "header": "٣",
    "expect_ms": null
+  },
+  {
+   "header": " 5",
+   "expect_ms": null
+  },
+  {
+   "header": "5 ",
+   "expect_ms": null
+  },
+  {
+   "header": " 5",
+   "expect_ms": null
+  },
+  {
+   "header": "5　",
+   "expect_ms": null
+  },
+  {
+   "header": "﻿5",
+   "expect_ms": null
+  },
+  {
+   "header": "\f5",
+   "expect_ms": null
+  },
+  {
+   "header": "5\u000b",
+   "expect_ms": null
+  },
+  {
+   "header": "5",
+   "expect_ms": null
+  },
+  {
+   "header": "\n5",
+   "expect_ms": null
+  },
+  {
+   "header": "5\r",
+   "expect_ms": null
   }
  ]
 }
