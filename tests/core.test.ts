@@ -522,7 +522,7 @@ test("supply upper-bound violation becomes reconciliation, never hidden confirme
     await store.close();
   }
 });
-test("a connection the database closes while idle does not end the process, and the next query works", async () => {
+test("a connection the database closes, idle or checked out, does not end the process, and the next query works", async () => {
   const url = process.env.DATABASE_URL ?? LOCAL_DATABASE_URL;
   const store = new PostgresStore(url);
   const admin = new PostgresStore(url);
@@ -531,6 +531,20 @@ test("a connection the database closes while idle does not end the process, and 
     await admin.pool.query("SELECT pg_terminate_backend($1)", [rows[0].pid]);
     // The pool hears about the closed idle connection a moment later; unhandled, that is an uncaught exception.
     await new Promise((resolve) => setTimeout(resolve, 300));
+    assert.equal((await store.pool.query("SELECT 1 AS one")).rows[0].one, 1);
+    // The same for a connection that is checked out and idle between two queries of a transaction.
+    const client = await store.pool.connect();
+    try {
+      await client.query("BEGIN");
+      const held = await client.query("SELECT pg_backend_pid() AS pid");
+      await admin.pool.query("SELECT pg_terminate_backend($1)", [
+        held.rows[0].pid,
+      ]);
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      await assert.rejects(client.query("SELECT 1"));
+    } finally {
+      client.release(true);
+    }
     assert.equal((await store.pool.query("SELECT 1 AS one")).rows[0].one, 1);
   } finally {
     await admin.close();

@@ -27,9 +27,12 @@ export class PostgresStore implements DataStore {
   readonly pool: pg.Pool;
   constructor(url: string) {
     this.pool = new pg.Pool({ connectionString: url, max: 10 });
-    // The server can close an idle connection at any time (a restart, a failover, a proxy that drops idle sessions).
-    // The pool emits that as an `error` event and drops the connection itself; with no listener Node ends the process.
+    // The server can close a connection at any time (a restart, a failover, a proxy that drops idle sessions). An idle
+    // connection's failure comes out as an `error` event on the pool, and one that is checked out between two queries
+    // (inside a transaction) comes out on the client itself; with no listener Node ends the process. The pool drops the
+    // connection by itself and a query that is running fails through its own promise, so there is nothing to do here.
     this.pool.on("error", () => {});
+    this.pool.on("connect", (client) => client.on("error", () => {}));
   }
   async close() {
     await this.pool.end();
