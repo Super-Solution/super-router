@@ -901,3 +901,285 @@ test("P2 bootstrap uses caller-held key without persisting plaintext; restricted
     await store.close();
   }
 });
+
+test("P2 tenant sweep: every id-taking control and store call refuses another workspace's ids and leaves the owner's state alone", async () => {
+  const f = await setup(),
+    g = await setup();
+  try {
+    // f: an order, a request, a rotated key
+    const order: any = await f.control.createOrder(
+      f.admin,
+      f.sub.id,
+      f.integration.id,
+      "ord-" + randomUUID(),
+    );
+    await f.control.grantCredits(
+      f.admin,
+      {
+        customer_id: "customer_demo",
+        asset: f.plan.asset,
+        amount: "10000",
+        source_kind: "purchased",
+        reason: "sandbox purchased credits",
+      },
+      "g-" + randomUUID(),
+    );
+    const router = new Router(f.store, { mock: new MockProvider() }, digestKey);
+    await router.infer(f.app, demoInput, "inv-" + randomUUID());
+    const reqId = (await f.store.recent(f.admin, 1))[0]!.id;
+    const key2 = await f.control.issueKey(
+      f.admin,
+      {
+        member_id: "app",
+        customer_id: "customer_demo",
+        scopes: ["invoke"],
+        service_ids: ["chat"],
+        expires_at: new Date(Date.now() + days).toISOString(),
+      },
+      "k2-" + randomUUID(),
+    );
+    const calls: [string, () => Promise<unknown>][] = [
+      [
+        "revokeKey",
+        () => g.control.revokeKey(g.admin, key2.id, "x" + randomUUID()),
+      ],
+      [
+        "rotateKey",
+        () => g.control.rotateKey(g.admin, key2.id, "x" + randomUUID()),
+      ],
+      ["getSubscription", () => g.control.getSubscription(g.admin, f.sub.id)],
+      [
+        "cancelSubscription",
+        () =>
+          g.control.cancelSubscription(g.admin, f.sub.id, "x" + randomUUID()),
+      ],
+      [
+        "schedulePlan",
+        () =>
+          g.control.schedulePlan(
+            g.admin,
+            f.sub.id,
+            { plan_id: "basic", plan_version: 1 },
+            "x" + randomUUID(),
+          ),
+      ],
+      [
+        "createOrder",
+        () =>
+          g.control.createOrder(
+            g.admin,
+            f.sub.id,
+            g.integration.id,
+            "x" + randomUUID(),
+          ),
+      ],
+      ["checkout", () => g.control.checkout(g.admin, order.id)],
+      ["reconcilePayment", () => g.control.reconcilePayment(g.admin, order.id)],
+      ["store.get", () => g.store.get(g.app, reqId)],
+      ["store.output", () => g.store.output(g.app, reqId)],
+      ["store.cancel", () => g.store.cancel(g.app, reqId)],
+      [
+        "store.getService version",
+        () => g.store.getService(g.admin, "chat", 999),
+      ],
+    ];
+    const leaks: string[] = [];
+    for (const [name, call] of calls) {
+      try {
+        const r: any = await call();
+        const s = JSON.stringify(r ?? null);
+        if (name.startsWith("store.getService")) continue;
+        // a result that carries f's ids is a leak; a call that changes f's state is too
+        if (
+          s.includes(f.sub.id) ||
+          s.includes(order.id) ||
+          s.includes(reqId) ||
+          s.includes(key2.id)
+        )
+          leaks.push(name + " returned " + s.slice(0, 120));
+        else
+          leaks.push(
+            name + " succeeded (no f data in result): " + s.slice(0, 80),
+          );
+      } catch (e: any) {
+        // Any refusal is fine as long as it says the resource is not there: the caller must not learn that the id exists.
+        assert.equal(
+          e.code,
+          "resource_not_found",
+          name + ": " + (e.code ?? e.message),
+        );
+      }
+    }
+    // f's state is untouched: the subscription is not cancelled, the key still works, the request is still there.
+    const after: any = await f.control.getSubscription(f.admin, f.sub.id);
+    assert.notEqual(after.status, "cancelled");
+    assert.ok(!after.cancel_at_period_end);
+    assert.ok(await f.control.authenticate(key2.token!));
+    assert.ok(await f.store.get(f.app, reqId));
+    assert.deepEqual(leaks, []);
+  } finally {
+    await f.store.close();
+    await g.store.close();
+  }
+});
+
+test("P2 role x route matrix over HTTP: a key never does more than its role, never reads another customer, and no route answers 5xx", async () => {
+  const f = await setup();
+  const server = createRouterServer(
+    new Router(f.store, { mock: new MockProvider() }, digestKey),
+    f.store,
+    f.control,
+  );
+  try {
+    server.listen(0, "127.0.0.1");
+    await once(server, "listening");
+    const url = "http://127.0.0.1:" + (server.address() as any).port;
+    await f.control.grantCredits(
+      f.admin,
+      {
+        customer_id: "customer_demo",
+        asset: f.plan.asset,
+        amount: "10000",
+        source_kind: "purchased",
+        reason: "sandbox purchased credits",
+      },
+      "g-" + randomUUID(),
+    );
+    const roles = [
+      "owner",
+      "service_admin",
+      "billing_admin",
+      "viewer",
+      "app",
+    ] as const;
+    const tokens: Record<string, string> = { none: "nope" };
+    const { roleScopes: ROLE_SCOPES } =
+      (await import("@supersolutions/super-router-contracts")) as any;
+    for (const role of roles) {
+      await f.control.member(f.admin, { id: "m-" + role, role }, "m-" + role);
+      const k = await f.control.issueKey(
+        f.admin,
+        {
+          member_id: "m-" + role,
+          customer_id: role === "app" ? "customer_demo" : "_admin",
+          scopes: ROLE_SCOPES?.[role] ?? [],
+          ...((ROLE_SCOPES?.[role] ?? []).includes("invoke")
+            ? { service_ids: ["chat"] }
+            : {}),
+          expires_at: new Date(Date.now() + days).toISOString(),
+        },
+        "k-" + role,
+      );
+      tokens[role] = k.token!;
+    }
+    const order: any = await f.control.createOrder(
+      f.admin,
+      f.sub.id,
+      f.integration.id,
+      "ord",
+    );
+    const routes: [string, string, unknown?][] = [
+      ["GET", "/v1/me"],
+      ["GET", "/v1/services"],
+      ["GET", "/v1/credits"],
+      ["GET", "/v1/windows"],
+      ["GET", "/v1/admin/requests"],
+      ["GET", "/v1/admin/balance"],
+      ["GET", "/v1/admin/audit-events"],
+      ["GET", "/v1/admin/customers/customer_demo/balance"],
+      ["GET", "/v1/admin/customers/customer_demo/windows"],
+      ["GET", "/v1/admin/subscriptions/" + f.sub.id],
+      ["GET", "/v1/admin/customers/_admin/windows"],
+      ["GET", "/v1/admin/customers/nobody/windows"],
+      ["GET", "/v1/admin/customers/customer_demo%2F..%2F_admin/windows"],
+      ["POST", "/v1/admin/members", { id: "x1", role: "viewer" }],
+      ["POST", "/v1/admin/customers", { id: "x1", external_id: "x1" }],
+      [
+        "POST",
+        "/v1/admin/keys",
+        {
+          member_id: "m-app",
+          customer_id: "customer_demo",
+          scopes: ["invoke"],
+          expires_at: new Date(Date.now() + days).toISOString(),
+        },
+      ],
+      ["POST", "/v1/admin/plans", { ...f.plan, id: "p2", version: 1 }],
+      [
+        "POST",
+        "/v1/admin/subscriptions",
+        { customer_id: "customer_demo", plan_id: "basic", plan_version: 1 },
+      ],
+      [
+        "POST",
+        "/v1/admin/credits/grants",
+        {
+          customer_id: "customer_demo",
+          asset: f.plan.asset,
+          amount: "5",
+          reason: "matrix grant",
+        },
+      ],
+      ["POST", "/v1/admin/subscriptions/" + f.sub.id + "/cancel", {}],
+      [
+        "POST",
+        "/v1/admin/subscriptions/" + f.sub.id + "/plan",
+        { plan_id: "basic", plan_version: 1 },
+      ],
+      [
+        "POST",
+        "/v1/admin/subscriptions/" + f.sub.id + "/payment-orders",
+        { integration_id: f.integration.id },
+      ],
+      ["POST", "/v1/admin/payment-orders/" + order.id + "/checkout", {}],
+      ["POST", "/v1/admin/payment-orders/" + order.id + "/reconcile", {}],
+      ["POST", "/v1/admin/service-versions", demoServiceBody()],
+      ["POST", "/v1/admin/routing/dry-run", {}],
+      ["POST", "/v1/inferences", { ...demoInput, stream: false }],
+    ];
+    function demoServiceBody() {
+      return { ...demoService, version: 99 };
+    }
+    const status = async (token: string, m: string, p: string, b?: unknown) =>
+      (
+        await fetch(url + p, {
+          method: m,
+          headers: {
+            Authorization: "Bearer " + token,
+            "Content-Type": "application/json",
+            "Idempotency-Key": randomUUID(),
+          },
+          body: b === undefined ? undefined : JSON.stringify(b),
+        })
+      ).status;
+    const allowedForApp = new Set([
+      "GET /v1/me",
+      "GET /v1/services",
+      "GET /v1/credits",
+      "GET /v1/windows",
+      "GET /v1/admin/customers/customer_demo/windows",
+      "POST /v1/inferences",
+    ]);
+    for (const role of ["none", ...roles]) {
+      for (const [m, p, b] of routes) {
+        const code = await status(tokens[role]!, m, p, b);
+        const where = `${role} ${m} ${p.replace(f.sub.id, ":sub").replace(order.id, ":order")} -> ${code}`;
+        assert.ok(code < 500, "server error: " + where);
+        if (role === "none") assert.equal(code, 401, where);
+        if (role === "app" && !allowedForApp.has(`${m} ${p}`))
+          assert.equal(code, 403, where);
+        if (
+          (role === "viewer" || role === "app") &&
+          m === "POST" &&
+          p !== "/v1/inferences"
+        )
+          assert.equal(code, 403, where);
+        if (role === "app" && p === "/v1/inferences")
+          assert.equal(code, 200, where);
+      }
+    }
+  } finally {
+    await new Promise<void>((res) => server.close(() => res()));
+    await f.store.close();
+  }
+});

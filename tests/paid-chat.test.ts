@@ -1,6 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID, createHmac } from "node:crypto";
+import { once } from "node:events";
+import { connect } from "node:net";
 import { startPaidChat } from "../examples/paid-chat/server.js";
 import {
   catalog,
@@ -580,6 +582,39 @@ test("expired opaque session cannot read billing and can still logout", async ()
     });
     assert.equal(logout.status, 200);
   } finally {
+    await app.close();
+  }
+});
+
+test("a request target that is not a path is a 400, and the server keeps serving", async () => {
+  const app = await startPaidChat({
+    port: 4319,
+    checkoutPort: 4320,
+    workspace: "paid-target-" + randomUUID(),
+    quiet: true,
+  });
+  const unhandled: unknown[] = [];
+  const onUnhandled = (e: unknown) => unhandled.push(e);
+  process.on("unhandledRejection", onUnhandled);
+  const send = async (target: string) => {
+    const socket = connect(4319, "127.0.0.1");
+    await once(socket, "connect");
+    socket.write(
+      `GET ${target} HTTP/1.1\r\nHost: ${new URL(app.origin).host}\r\nConnection: close\r\n\r\n`,
+    );
+    let reply = "";
+    socket.on("data", (d) => (reply += d));
+    await once(socket, "close");
+    return reply.split("\r\n")[0];
+  };
+  try {
+    for (const target of ["//", "//host/x", "http://", "http://["])
+      assert.equal(await send(target), "HTTP/1.1 400 Bad Request", target);
+    assert.equal((await fetch(app.origin + "/")).status, 200);
+    await new Promise((r) => setTimeout(r, 20));
+    assert.deepEqual(unhandled, []);
+  } finally {
+    process.off("unhandledRejection", onUnhandled);
     await app.close();
   }
 });

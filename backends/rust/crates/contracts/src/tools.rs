@@ -297,7 +297,7 @@ pub fn is_json_object(s: &str) -> bool {
 }
 
 /// Every value at most `limit` containers deep, as the reference counts.
-fn json_depth(v: &Value, limit: i32) -> bool {
+pub(crate) fn json_depth(v: &Value, limit: i32) -> bool {
     if limit < 0 {
         return false;
     }

@@ -74,7 +74,18 @@ class PsycopgDatabase:
         from psycopg.rows import dict_row
         from psycopg_pool import AsyncConnectionPool
 
-        pool = AsyncConnectionPool(url, min_size=1, max_size=max_size, open=False, kwargs={"row_factory": dict_row})
+        # ``client_encoding`` matters on a SQL_ASCII database, where psycopg would otherwise hand back every text
+        # column as ``bytes`` (and ids would print as "b'...'"); on a UTF8 database it changes nothing.
+        # ``check`` tests an idle connection when it is handed out, so one the server has since closed (a restart, a
+        # failover, a firewall that drops idle sessions) is replaced instead of failing the next request with a 500.
+        pool = AsyncConnectionPool(
+            url,
+            min_size=1,
+            max_size=max_size,
+            open=False,
+            kwargs={"row_factory": dict_row, "client_encoding": "UTF8"},
+            check=AsyncConnectionPool.check_connection,
+        )
         await pool.open(wait=True)
         return cls(pool)
 

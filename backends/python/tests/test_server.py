@@ -100,6 +100,16 @@ async def test_inference_settles(make):
         ("no key", "POST", "/v1/inferences", "", "k", BODY % "", 401, "invalid_key"),
         ("wrong key", "POST", "/v1/inferences", "nope", "k", BODY % "", 401, "invalid_key"),
         ("no idempotency key", "POST", "/v1/inferences", "owner-key", "", BODY % "", 400, "missing_idempotency_key"),
+        (
+            "idempotency key with non-ASCII bytes",
+            "POST",
+            "/v1/inferences",
+            "owner-key",
+            "caf\u00e9".encode("latin-1"),
+            BODY % "",
+            400,
+            "missing_idempotency_key",
+        ),
         ("not json", "POST", "/v1/inferences", "owner-key", "k", "{", 400, "invalid_json"),
         ("NaN is not json", "POST", "/v1/inferences", "owner-key", "k", "NaN", 400, "invalid_json"),
         ("unknown field", "POST", "/v1/inferences", "owner-key", "k", BODY % ',"extra":1', 400, "invalid_request"),
@@ -142,24 +152,34 @@ async def test_errors(make, name, method, path, key, idem, payload, status, erro
 
 
 async def test_body_limit(make):
+    # Every route except inference keeps the 256 KB cap; inference and the dry run allow 4 MB (API_SPEC.md).
     f = await make()
     huge = '{"x":"' + "a" * 256_000 + '"}'
-    res = await f.do("POST", "/v1/inferences", "owner-key", "k", huge)
+    res = await f.do("POST", "/v1/admin/service-versions", "owner-key", "k", huge)
+    assert res.status_code == 413 and code(res) == "body_too_large"
+    res = await f.do("POST", "/v1/inferences", "owner-key", "k", '{"x":"' + "a" * 300_000 + '"}')
+    assert res.status_code == 400 and code(res) == "invalid_request"
+    res = await f.do("POST", "/v1/inferences", "owner-key", "k2", '{"x":"' + "a" * 4_000_000 + '"}')
+    assert res.status_code == 413 and code(res) == "body_too_large"
+    res = await f.do("POST", "/v1/admin/routing/dry-run", "owner-key", "k3", '{"x":"' + "a" * 4_000_000 + '"}')
     assert res.status_code == 413 and code(res) == "body_too_large"
 
 
 async def test_body_limit_without_content_length(make):
     f = await make()
 
-    async def chunks():
-        for _ in range(300):
+    async def chunks(n):
+        for _ in range(n):
             yield b"a" * 1000
 
     async with f.client() as c:
-        res = await c.post(
-            "/v1/inferences", headers={"Authorization": "Bearer owner-key", "Idempotency-Key": "k"}, content=chunks()
-        )
-    assert res.status_code == 413 and code(res) == "body_too_large"
+        headers = {"Authorization": "Bearer owner-key", "Idempotency-Key": "k"}
+        res = await c.post("/v1/admin/service-versions", headers=headers, content=chunks(300))
+        assert res.status_code == 413 and code(res) == "body_too_large"
+        res = await c.post("/v1/inferences", headers=headers, content=chunks(300))
+        assert res.status_code == 400 and code(res) == "invalid_json"
+        res = await c.post("/v1/inferences", headers=headers, content=chunks(4100))
+        assert res.status_code == 413 and code(res) == "body_too_large"
 
 
 async def test_streaming(make):

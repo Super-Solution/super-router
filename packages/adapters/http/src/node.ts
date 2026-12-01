@@ -61,7 +61,7 @@ export function toRequest(
     init.duplex = "half";
   }
   return new Request(
-    new URL(
+    requestUrl(
       options.url ?? req.url ?? "/",
       options.origin ?? "http://localhost",
     ),
@@ -69,10 +69,33 @@ export function toRequest(
   );
 }
 
+/** A request target that names no URL (`//`, `http://`, `http://[`): the client's mistake, answered with 400. */
+export class BadRequestTargetError extends Error {
+  constructor(target: string) {
+    super(`Not a request target: ${JSON.stringify(target.slice(0, 80))}`);
+    this.name = "BadRequestTargetError";
+  }
+}
+
+/**
+ * The URL a request target names. An origin-form target (`/path?query`) stays a path under `origin` even when it
+ * starts with `//`: `new URL("//host/path", origin)` would read it as a host and a path, so `//x/v1/inferences` would
+ * be routed as `/v1/inferences` while a proxy or firewall in front of the server saw a different path.
+ */
+function requestUrl(target: string, origin: string): URL {
+  try {
+    if (target.startsWith("/")) return new URL(new URL(origin).origin + target);
+    return new URL(target, origin);
+  } catch {
+    throw new BadRequestTargetError(target);
+  }
+}
+
 /** Write a web `Response` to a Node response: headers are flushed immediately, the body streams with backpressure. */
 export async function writeResponse(
   res: ServerResponse,
   response: Response,
+  stallMs = 30_000,
 ): Promise<void> {
   const headers: Record<string, string | string[]> = {};
   response.headers.forEach((value, name) => {
@@ -91,12 +114,28 @@ export async function writeResponse(
     throw new Error("client_closed");
   });
   closed.catch(() => undefined);
+  let timer: NodeJS.Timeout | undefined;
+  let stallStart: () => void = () => undefined;
+  // A chunk that is not taken within `stallMs` ends the stream the same way a closed connection does.
+  const stalled = new Promise<never>((_, reject) => {
+    stallStart = () => {
+      timer = setTimeout(() => reject(new Error("client_closed")), stallMs);
+    };
+  });
+  stalled.catch(() => undefined);
   try {
     for (;;) {
       const { done, value } = await reader.read();
       if (done) break;
       if (res.destroyed) throw new Error("client_closed");
-      if (!res.write(value)) await Promise.race([once(res, "drain"), closed]);
+      if (!res.write(value)) {
+        stallStart();
+        try {
+          await Promise.race([once(res, "drain"), closed, stalled]);
+        } finally {
+          clearTimeout(timer);
+        }
+      }
     }
     res.end();
   } catch (error) {
@@ -113,7 +152,17 @@ export function nodeListener(
   options: AdapterOptions = {},
 ) {
   return async (req: IncomingMessage, res: ServerResponse): Promise<void> => {
-    await serve(handler, req, res, options);
+    try {
+      await serve(handler, req, res, options);
+    } catch (error) {
+      // `node:http` ignores what a listener returns, so a rejection here would be unhandled and end the process: one
+      // response whose stream broke must cost that connection, not the server.
+      if (!res.destroyed) res.destroy();
+      (
+        options.onStreamError ??
+        ((e) => console.error("super-router: a response stream failed", e))
+      )(error);
+    }
   };
 }
 
@@ -128,7 +177,13 @@ export async function serve(
   try {
     response = await handler(toRequest(req, res, options));
   } catch (error) {
-    response = await (options.onError ?? defaultOnError)(error);
+    response =
+      error instanceof BadRequestTargetError
+        ? new Response(JSON.stringify({ error: { code: "bad_request" } }), {
+            status: 400,
+            headers: { "content-type": "application/json" },
+          })
+        : await (options.onError ?? defaultOnError)(error);
   }
-  await writeResponse(res, response);
+  await writeResponse(res, response, options.streamStallMs);
 }

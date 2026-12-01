@@ -44,3 +44,22 @@ test("generated API schemas stay synchronized with strict runtime contracts", as
     false,
   );
 });
+test("a response_format schema is as depth-bounded as a tool schema, so a deeply nested one is a 400, not a stack overflow", () => {
+  const nested = (levels: number) => {
+    let schema: Record<string, unknown> = { type: "object" };
+    for (let i = 0; i < levels; i++) schema = { type: "object", p: schema };
+    return schema;
+  };
+  const withSchema = (schema: Record<string, unknown>) =>
+    Invocation.safeParse({
+      ...demoInput,
+      response_format: {
+        type: "json_schema",
+        json_schema: { name: "answer", schema },
+      },
+    });
+  assert.equal(withSchema(nested(31)).success, true);
+  assert.equal(withSchema(nested(32)).success, false);
+  // 3,000 levels is what a 256 kB body can hold; canonical() recurses and would have thrown RangeError at 500.
+  assert.equal(withSchema(nested(3000)).success, false);
+});

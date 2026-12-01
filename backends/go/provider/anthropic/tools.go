@@ -112,6 +112,13 @@ func safeIndex(raw json.RawMessage) (int, bool) {
 }
 
 // text reads a JSON string; null is not one.
+// idText is the upstream's id for the response, or "" when it is absent or not a string: it is informational, and a
+// finished response must not be thrown away over it.
+func idText(raw json.RawMessage) string {
+	s, _ := text(raw)
+	return s
+}
+
 func text(raw json.RawMessage) (string, bool) {
 	var s string
 	if raw == nil || isNull(raw) || json.Unmarshal(raw, &s) != nil {

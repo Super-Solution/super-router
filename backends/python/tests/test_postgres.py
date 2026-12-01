@@ -56,6 +56,29 @@ async def test_scenario(store, scenario):
 
 
 @pytest.mark.anyio
+async def test_text_columns_come_back_as_text(store):
+    # A SQL_ASCII database makes psycopg return ``bytes`` for text unless the client encoding is pinned to UTF8.
+    async with store.db.transaction() as tx:
+        row = await tx.fetch_one("SELECT 'é'::text AS t")
+    assert row == {"t": "é"}
+
+
+@pytest.mark.anyio
+async def test_a_connection_the_server_closed_is_replaced_not_handed_out(store):
+    import psycopg
+
+    async with store.db.pool.connection() as conn:
+        pid = conn.info.backend_pid
+    url = os.environ.get("DATABASE_URL", LOCAL_URL)
+    async with await psycopg.AsyncConnection.connect(url, autocommit=True) as admin:
+        await admin.execute("SELECT pg_terminate_backend(%s)", (pid,))
+    await asyncio.sleep(0.2)
+    for _ in range(3):
+        async with store.db.transaction() as tx:
+            assert await tx.fetch_one("SELECT 1 AS one") == {"one": 1}
+
+
+@pytest.mark.anyio
 async def test_migrate_is_idempotent(store):
     await store.migrate()
 

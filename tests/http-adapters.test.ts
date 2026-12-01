@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { once } from "node:events";
 import { createServer, type Server } from "node:http";
-import type { AddressInfo } from "node:net";
+import { connect, type AddressInfo } from "node:net";
 import express from "express";
 import Fastify from "fastify";
 import { nodeListener } from "@supersolutions/super-router-fetch-adapters/node";
@@ -179,3 +179,128 @@ for (const mount of mounts) {
     }
   });
 }
+
+test("a client that stops reading does not hold a stream open: it is cut after streamStallMs and the body is cancelled", async () => {
+  let cancelled = false;
+  const chunk = new TextEncoder().encode("x".repeat(65536));
+  const server = createServer(
+    nodeListener(
+      async () =>
+        new Response(
+          new ReadableStream<Uint8Array>({
+            // 640 MB offered; a socket takes a few MB of it, then the writer waits for a client that never reads.
+            pull(controller) {
+              controller.enqueue(chunk);
+            },
+            cancel() {
+              cancelled = true;
+            },
+          }),
+          { headers: { "content-type": "text/event-stream" } },
+        ),
+      { streamStallMs: 300 },
+    ),
+  );
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  const net = await import("node:net");
+  const socket = net.connect(
+    (server.address() as AddressInfo).port,
+    "127.0.0.1",
+  );
+  try {
+    await once(socket, "connect");
+    socket.pause();
+    socket.write("GET /s HTTP/1.1\r\nHost: x\r\n\r\n");
+    const deadline = Date.now() + 5000;
+    while (!cancelled && Date.now() < deadline)
+      await new Promise((r) => setTimeout(r, 25));
+    assert.equal(cancelled, true, "the stalled stream was never cancelled");
+  } finally {
+    socket.destroy();
+    server.closeAllConnections();
+    server.close();
+  }
+});
+
+test("nodeListener: a response stream that fails costs that connection, not the process", async () => {
+  const unhandled: unknown[] = [];
+  const onUnhandled = (e: unknown) => unhandled.push(e);
+  process.on("unhandledRejection", onUnhandled);
+  const reported: unknown[] = [];
+  const broken = () =>
+    new Response(
+      new ReadableStream({
+        start(c) {
+          c.enqueue(new TextEncoder().encode("event: a\n\n"));
+        },
+        async pull(c) {
+          await new Promise((r) => setTimeout(r, 10));
+          c.error(new TypeError("stream broke"));
+        },
+      }),
+      { headers: { "content-type": "text/event-stream" } },
+    );
+  const server = createServer(
+    nodeListener(broken, { onStreamError: (e) => reported.push(e) }),
+  );
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  const { port } = server.address() as AddressInfo;
+  try {
+    const first = await fetch(`http://127.0.0.1:${port}/`);
+    await first.text().catch(() => undefined);
+    await new Promise((r) => setTimeout(r, 50));
+    assert.deepEqual(unhandled, []);
+    assert.equal(reported.length, 1);
+    assert.match(String((reported[0] as Error).message), /stream broke/);
+    // The server is still serving.
+    const second = await fetch(`http://127.0.0.1:${port}/`);
+    assert.equal(second.status, 200);
+    await second.text().catch(() => undefined);
+  } finally {
+    process.off("unhandledRejection", onUnhandled);
+    server.closeAllConnections();
+    server.close();
+  }
+});
+
+test("nodeListener: a request target that starts with // is a path, and one that names no URL is a 400", async () => {
+  const seen: string[] = [];
+  const server = createServer(
+    nodeListener((request) => {
+      seen.push(new URL(request.url).pathname);
+      return new Response("ok");
+    }),
+  );
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  const { port } = server.address() as AddressInfo;
+  const send = async (target: string) => {
+    const socket = connect(port, "127.0.0.1");
+    await once(socket, "connect");
+    socket.write(
+      `GET ${target} HTTP/1.1\r\nHost: 127.0.0.1:${port}\r\nConnection: close\r\n\r\n`,
+    );
+    let reply = "";
+    socket.on("data", (d) => (reply += d));
+    await once(socket, "close");
+    return reply;
+  };
+  try {
+    // `//host/path` is not "host `host`, path `/path`": a proxy in front sees the path as sent, so must the handler.
+    assert.match(await send("//host/path"), /^HTTP\/1.1 200/);
+    assert.match(await send("//"), /^HTTP\/1.1 200/);
+    assert.deepEqual(seen, ["//host/path", "//"]);
+    for (const bad of ["http://", "http://["]) {
+      const reply = await send(bad);
+      assert.match(reply, /^HTTP\/1.1 400/);
+      assert.match(reply, /"bad_request"/);
+    }
+    assert.equal(seen.length, 2, "the handler never saw the bad targets");
+    assert.match(await send("/after"), /^HTTP\/1.1 200/);
+  } finally {
+    server.closeAllConnections();
+    server.close();
+  }
+});

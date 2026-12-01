@@ -98,6 +98,15 @@ impl OpenAi {
     }
 }
 
+/// An id that is not a string (a number, an object) reads as no id: it is informational, and a finished response must
+/// not be thrown away over it.
+fn lenient_id<'de, D: Deserializer<'de>>(d: D) -> Result<String, D::Error> {
+    Ok(match Option::<Value>::deserialize(d)? {
+        Some(Value::String(s)) => s,
+        _ => String::new(),
+    })
+}
+
 /// Null reads as the default, the way a missing field does.
 fn lenient<'de, D: Deserializer<'de>, T: Deserialize<'de> + Default>(d: D) -> Result<T, D::Error> {
     Ok(Option::<T>::deserialize(d)?.unwrap_or_default())
@@ -136,7 +145,7 @@ impl Usage {
 
 #[derive(Deserialize, Default)]
 struct Response {
-    #[serde(default, deserialize_with = "lenient")]
+    #[serde(default, deserialize_with = "lenient_id")]
     id: String,
     #[serde(default)]
     usage: Option<Usage>,

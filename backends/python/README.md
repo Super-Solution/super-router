@@ -38,6 +38,10 @@ The environment variables are the same as the Go binary's (`ADDR`, `SUPERROUTER_
 `OPENAI_BASE_URL` and `ANTHROPIC_BASE_URL` point a provider at another host (no trailing `/v1`). The health book
 (`SUPERROUTER_HEALTH=on` in the Go and Rust servers) does not exist here yet, so the server refuses `on` instead of ignoring it.
 
+The server listens on `127.0.0.1:3410` by default and has no TLS. uvicorn does not time out a request head that is only
+half sent, so a client can hold a connection open (the Go port closes it after 10 s). To serve anything beyond
+localhost, put a reverse proxy in front that terminates TLS and enforces header and body timeouts.
+
 ## Embed it
 
 `create_app` returns an ASGI 3 application, so it runs on uvicorn, hypercorn and granian, and mounts inside

@@ -7,6 +7,13 @@ import {
   type Invocation,
   type Offering,
 } from "@supersolutions/super-router-contracts";
+/** Text of a delta frame: absent or null is empty (as in the Go and Rust adapters), anything but a string is refused. */
+function deltaText(value: unknown): string {
+  if (value === undefined || value === null) return "";
+  if (typeof value !== "string")
+    throw new ProviderError(false, false, "invalid_upstream_event");
+  return value;
+}
 export function normalizeAnthropic(raw: Record<string, any>) {
   return Meters.parse({
     input: raw.input_tokens,
@@ -192,12 +199,15 @@ export class AnthropicProvider implements Provider {
       } catch {
         throw new ProviderError(false, false, "invalid_upstream_event");
       }
+      // `data: null` or a bare number parses; it is not an event.
+      if (e === null || typeof e !== "object")
+        throw new ProviderError(false, false, "invalid_upstream_event");
       if (e.type === "message_start") {
         usage = e.message?.usage ?? null;
-        id = e.message?.id;
+        id = typeof e.message?.id === "string" ? e.message.id : undefined;
       }
       if (e.type === "content_block_delta" && e.delta?.type === "text_delta")
-        yield { type: "delta" as const, text: String(e.delta.text) };
+        yield { type: "delta" as const, text: deltaText(e.delta.text) };
       if (
         e.type === "content_block_start" &&
         e.content_block?.type === "tool_use"

@@ -3303,6 +3303,262 @@
     "error": "invalid_upstream_event"
    },
    {
+    "name": "a null candidate",
+    "invocation": {
+     "service": "chat",
+     "customer_id": "c1",
+     "payer_mode": "developer",
+     "input": {
+      "messages": [
+       {
+        "role": "user",
+        "content": "Find it"
+       }
+      ],
+      "tools": [
+       {
+        "name": "lookup",
+        "description": "Find a thing",
+        "input_schema": {
+         "type": "object",
+         "properties": {
+          "q": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "q"
+         ]
+        }
+       }
+      ]
+     },
+     "limits": {
+      "max_output_tokens": 32,
+      "timeout_ms": 30000
+     },
+     "stream": false
+    },
+    "frames": [
+     {
+      "candidates": [
+       null
+      ]
+     },
+     {
+      "candidates": [
+       {
+        "content": {
+         "role": "model",
+         "parts": [
+          {
+           "text": "Hi"
+          }
+         ]
+        },
+        "finishReason": "STOP"
+       }
+      ],
+      "usageMetadata": {
+       "promptTokenCount": 1,
+       "totalTokenCount": 1
+      }
+     }
+    ],
+    "events": [],
+    "error": "invalid_upstream_event"
+   },
+   {
+    "name": "a null part",
+    "invocation": {
+     "service": "chat",
+     "customer_id": "c1",
+     "payer_mode": "developer",
+     "input": {
+      "messages": [
+       {
+        "role": "user",
+        "content": "Find it"
+       }
+      ],
+      "tools": [
+       {
+        "name": "lookup",
+        "description": "Find a thing",
+        "input_schema": {
+         "type": "object",
+         "properties": {
+          "q": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "q"
+         ]
+        }
+       }
+      ]
+     },
+     "limits": {
+      "max_output_tokens": 32,
+      "timeout_ms": 30000
+     },
+     "stream": false
+    },
+    "frames": [
+     {
+      "candidates": [
+       {
+        "content": {
+         "role": "model",
+         "parts": [
+          null
+         ]
+        }
+       }
+      ]
+     },
+     {
+      "candidates": [
+       {
+        "content": {
+         "role": "model",
+         "parts": [
+          {
+           "text": "Hi"
+          }
+         ]
+        },
+        "finishReason": "STOP"
+       }
+      ],
+      "usageMetadata": {
+       "promptTokenCount": 1,
+       "totalTokenCount": 1
+      }
+     }
+    ],
+    "events": [],
+    "error": "invalid_upstream_event"
+   },
+   {
+    "name": "a part that is an array",
+    "invocation": {
+     "service": "chat",
+     "customer_id": "c1",
+     "payer_mode": "developer",
+     "input": {
+      "messages": [
+       {
+        "role": "user",
+        "content": "Find it"
+       }
+      ],
+      "tools": [
+       {
+        "name": "lookup",
+        "description": "Find a thing",
+        "input_schema": {
+         "type": "object",
+         "properties": {
+          "q": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "q"
+         ]
+        }
+       }
+      ]
+     },
+     "limits": {
+      "max_output_tokens": 32,
+      "timeout_ms": 30000
+     },
+     "stream": false
+    },
+    "frames": [
+     {
+      "candidates": [
+       {
+        "content": {
+         "role": "model",
+         "parts": [
+          []
+         ]
+        },
+        "finishReason": "STOP"
+       }
+      ],
+      "usageMetadata": {
+       "promptTokenCount": 1,
+       "totalTokenCount": 1
+      }
+     }
+    ],
+    "events": [],
+    "error": "invalid_upstream_event"
+   },
+   {
+    "name": "usage metadata that is an array",
+    "invocation": {
+     "service": "chat",
+     "customer_id": "c1",
+     "payer_mode": "developer",
+     "input": {
+      "messages": [
+       {
+        "role": "user",
+        "content": "Find it"
+       }
+      ],
+      "tools": [
+       {
+        "name": "lookup",
+        "description": "Find a thing",
+        "input_schema": {
+         "type": "object",
+         "properties": {
+          "q": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "q"
+         ]
+        }
+       }
+      ]
+     },
+     "limits": {
+      "max_output_tokens": 32,
+      "timeout_ms": 30000
+     },
+     "stream": false
+    },
+    "frames": [
+     {
+      "candidates": [
+       {
+        "content": {
+         "role": "model",
+         "parts": [
+          {
+           "text": "Hi"
+          }
+         ]
+        },
+        "finishReason": "STOP"
+       }
+      ],
+      "usageMetadata": []
+     }
+    ],
+    "events": [],
+    "error": "invalid_upstream_event"
+   },
+   {
     "name": "ends without a finish reason",
     "invocation": {
      "service": "chat",

@@ -10,6 +10,11 @@ export interface RecoveryWorkerOptions {
   intervalMs?: number;
   /** Called with the number of requests recovered in a pass (only when > 0). */
   onRecovered?: (count: number) => void;
+  /**
+   * Called when a pass fails (a database blip, a failover). With it the worker reports the error and tries again after
+   * `intervalMs`; without it the error ends the loop and rejects, as before.
+   */
+  onError?: (error: unknown) => void;
 }
 
 /**
@@ -22,11 +27,18 @@ export async function runRecoveryWorker(
   control: ControlPlane,
   options: RecoveryWorkerOptions = {},
 ): Promise<void> {
-  const { signal, intervalMs = 1000, onRecovered } = options;
+  const { signal, intervalMs = 1000, onRecovered, onError } = options;
   while (!signal?.aborted) {
-    const n = await store.recover();
-    await control.advancePeriods();
-    if (n) onRecovered?.(n);
+    try {
+      const n = await store.recover();
+      await control.advancePeriods();
+      if (n) onRecovered?.(n);
+    } catch (error) {
+      if (!onError) throw error;
+      onError(error);
+    }
+    // Aborted during the pass: an abort that already happened never fires again, so do not wait for it.
+    if (signal?.aborted) break;
     await new Promise((resolve) => {
       const timer = setTimeout(resolve, intervalMs);
       signal?.addEventListener(

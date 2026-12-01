@@ -8,6 +8,7 @@ use serde_json::Value;
 use super_router_pricing::{valid_atoms, valid_id, valid_unit_name, Price};
 
 use crate::datetime::valid_datetime;
+use crate::tools::json_depth;
 use crate::types::{
     is_media, kind_meter, safe_non_neg, Invocation, MeterLimits, Offering, RouterError, Sampling, Service, MAX_OUTPUT_TOKENS, MAX_SAFE,
     MAX_TIMEOUT_MS,
@@ -29,8 +30,79 @@ fn in_range(s: &str, min: usize, max: usize) -> bool {
 
 /// Reads one JSON document: no trailing data and no `null` anywhere (a `schema` object may hold any JSON).
 fn decode_tree(data: &[u8]) -> Option<Value> {
-    let tree: Value = serde_json::from_slice(data).ok()?;
-    (tree.is_object() && !has_null(&tree)).then_some(tree)
+    let mut tree: Value = serde_json::from_slice(data).ok()?;
+    if !tree.is_object() || has_null(&tree) {
+        return None;
+    }
+    integral_numbers(&mut tree);
+    Some(tree)
+}
+
+/// A number written with a fraction or an exponent but holding a whole value (`1E2`, `100.0`) becomes the integer it
+/// equals. The reference reads every number as a double, so a client that sends `30000.0` for a millisecond count is
+/// accepted there; an integer field would refuse it here. A JSON Schema keeps its spelling.
+fn integral_numbers(v: &mut Value) {
+    match v {
+        Value::Number(n) if !n.is_i64() && !n.is_u64() => {
+            if let Some(f) = n.as_f64() {
+                if f.is_finite() && f.fract() == 0.0 && f.abs() <= MAX_SAFE as f64 {
+                    *v = Value::Number((f as i64).into());
+                }
+            }
+        }
+        Value::Array(items) => items.iter_mut().for_each(integral_numbers),
+        Value::Object(m) => {
+            for (k, e) in m.iter_mut() {
+                if (k == "schema" || k == "input_schema") && e.is_object() {
+                    continue;
+                }
+                integral_numbers(e);
+            }
+        }
+        _ => {}
+    }
+}
+
+/// Where a document holds a nested object. `serde` fills a struct from a JSON array too (field by field, in order),
+/// which the reference refuses, so these are checked before decoding. `[]` walks the items of an array and `*` the
+/// values of an object.
+const SERVICE_OBJECTS: &[&str] = &[
+    "price",
+    "price.media.*",
+    "price.units.*",
+    "platform_price",
+    "platform_price.media.*",
+    "platform_price.units.*",
+    "weights",
+    "offerings.[]",
+    "offerings.[].price",
+    "offerings.[].price.media.*",
+    "offerings.[].price.units.*",
+    "offerings.[].quality_metadata",
+    "offerings.[].label_evidence",
+    "offerings.[].label_evidence.*",
+    "downgrade_policy",
+    "downgrade_policy.offerings.[]",
+    "downgrade_policy.offerings.[].price",
+    "downgrade_policy.offerings.[].price.media.*",
+    "downgrade_policy.offerings.[].price.units.*",
+    "downgrade_policy.offerings.[].quality_metadata",
+    "downgrade_policy.offerings.[].label_evidence",
+    "downgrade_policy.offerings.[].label_evidence.*",
+];
+const INVOCATION_OBJECTS: &[&str] =
+    &["input", "input.task", "limits", "limits.max_charge", "sampling", "cache", "response_format", "response_format.json_schema"];
+
+fn objects_where_expected(tree: &Value, paths: &[&str]) -> bool {
+    fn walk(v: &Value, rest: &[&str]) -> bool {
+        match rest.split_first() {
+            None => v.is_object(),
+            Some((&"[]", more)) => v.as_array().is_none_or(|items| items.iter().all(|e| walk(e, more))),
+            Some((&"*", more)) => v.as_object().is_none_or(|m| m.values().all(|e| walk(e, more))),
+            Some((key, more)) => v.as_object().is_none_or(|m| m.get(*key).is_none_or(|e| walk(e, more))),
+        }
+    }
+    paths.iter().all(|p| walk(tree, &p.split('.').collect::<Vec<_>>()))
 }
 
 fn has_null(v: &Value) -> bool {
@@ -157,7 +229,10 @@ fn valid_service(s: &Service) -> bool {
 /// numbers, malformed ids or amounts, weights that do not sum to one, duplicate offerings and mixed supply
 /// currencies are all rejected with `invalid_request`.
 pub fn parse_service(data: &[u8]) -> Result<Service, RouterError> {
-    let tree = decode_tree(data).ok_or_else(invalid_request)?;
+    // `model` and `tier` are plain strings, so "" cannot be told from absent once decoded; the reference refuses a
+    // present id that is empty.
+    let empty_id = |t: &Value| ["model", "tier"].iter().any(|k| t.get(*k).and_then(Value::as_str) == Some(""));
+    let tree = decode_tree(data).filter(|t| objects_where_expected(t, SERVICE_OBJECTS) && !empty_id(t)).ok_or_else(invalid_request)?;
     let service: Service = serde_json::from_value(tree).map_err(|_| invalid_request())?;
     if valid_service(&service) {
         Ok(service)
@@ -225,7 +300,8 @@ fn valid_invocation(i: &Invocation) -> bool {
         let js = &f.json_schema;
         let strict_ok = js.strict != Some(false);
         let description_ok = js.description.as_deref().is_none_or(|d| length(d) <= 1024);
-        if f.kind != "json_schema" || !valid_schema_name(&js.name) || !strict_ok || !description_ok || i.input.task.is_some() {
+        let depth_ok = json_depth(&Value::Object(js.schema.clone()), 32);
+        if f.kind != "json_schema" || !valid_schema_name(&js.name) || !strict_ok || !description_ok || !depth_ok || i.input.task.is_some() {
             return false;
         }
     }
@@ -242,7 +318,7 @@ fn valid_invocation(i: &Invocation) -> bool {
 /// Validates an invocation exactly as the TypeScript reference does and fills its defaults (`payer_mode`
 /// "developer", `max_output_tokens` 1, `timeout_ms` 30000, `stream` false, no messages).
 pub fn parse_invocation(data: &[u8]) -> Result<Invocation, RouterError> {
-    let tree = decode_tree(data).ok_or_else(invalid_request)?;
+    let tree = decode_tree(data).filter(|t| objects_where_expected(t, INVOCATION_OBJECTS)).ok_or_else(invalid_request)?;
     let invocation: Invocation = serde_json::from_value(tree).map_err(|_| invalid_request())?;
     if valid_invocation(&invocation) {
         Ok(invocation)

@@ -42,9 +42,12 @@ async function rawBody(
   }
   return Buffer.concat(chunks);
 }
+// Strict: invalid UTF-8 is an error, not U+FFFD (Buffer#toString replaces it, silently changing what the caller sent),
+// and a byte order mark stays a character so that it is refused as JSON, as it is by the Go and Rust backends.
+const utf8 = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
 async function body(request: Request, limit?: number): Promise<any> {
   try {
-    return JSON.parse((await rawBody(request, limit)).toString());
+    return JSON.parse(utf8.decode(await rawBody(request, limit)));
   } catch (e) {
     if (e instanceof RouterError) throw e;
     throw new RouterError("invalid_json");
@@ -58,7 +61,13 @@ const json = (
 ) =>
   new Response(JSON.stringify(data), {
     status,
-    headers: { "content-type": "application/json", ...headers },
+    // API answers carry account data and are never worth keeping in a cache; a browser must not sniff them as anything else.
+    headers: {
+      "content-type": "application/json",
+      "cache-control": "no-store",
+      ...headers,
+      "x-content-type-options": "nosniff",
+    },
   });
 const sse = (e: { type: string }) =>
   `event: ${e.type}\ndata: ${JSON.stringify(e)}\n\n`;
@@ -178,7 +187,14 @@ async function infer(
 }
 function toError(e: unknown): RouterError {
   if (e instanceof RouterError) return e;
-  const invalid = e instanceof Error && e.name === "ZodError";
+  // Bad input is a 400, not an internal error: a schema failure, a malformed %-escape in the path
+  // (`decodeURIComponent` throws URIError) and a PostgreSQL data exception (SQLSTATE class 22:
+  // a NUL character in a text value, a value out of range).
+  const invalid =
+    e instanceof URIError ||
+    (e instanceof Error && e.name === "ZodError") ||
+    (typeof (e as { code?: unknown })?.code === "string" &&
+      /^22[0-9A-Z]{3}$/.test((e as { code: string }).code));
   return new RouterError(
     invalid ? "invalid_request" : "internal_error",
     invalid ? 400 : 500,
@@ -267,7 +283,10 @@ export function createRouterHandler(
           scopes: principal.scopes,
           service_ids: principal.service_ids ?? null,
         });
-      const key = req.headers.get("idempotency-key") ?? "";
+      // Visible ASCII only (what the Rust server's header parser accepts): a key holding other bytes would be
+      // stored differently by each runtime, so it counts as missing everywhere.
+      const rawKey = req.headers.get("idempotency-key") ?? "";
+      const key = /^[\t\x20-\x7e]*$/.test(rawKey) ? rawKey : "";
       if (req.method === "POST" && !key)
         throw new RouterError("missing_idempotency_key");
       if (control) {

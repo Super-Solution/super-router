@@ -12,7 +12,7 @@ from typing import Any
 import httpx
 
 from ..contracts import Delta, Done, ProviderError, ProviderEvent, Usage, valid_meters
-from ._http import KeySource, as_dict, counter, make_client, open_stream, resolve_key
+from ._http import KeySource, as_dict, counter, delta_text, make_client, open_stream, resolve_key
 
 
 class OpenAIProvider:
@@ -80,7 +80,7 @@ class OpenAIProvider:
                     raise ProviderError(False, False, "invalid_upstream_event")
                 kind = e.get("type")
                 if kind == "response.output_text.delta":
-                    yield Delta(str(e.get("delta", "")))
+                    yield Delta(delta_text(e.get("delta")))
                 elif kind in ("response.completed", "response.incomplete"):
                     response = e.get("response")
                     response = as_dict(response)

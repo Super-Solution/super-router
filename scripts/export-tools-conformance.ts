@@ -1165,6 +1165,60 @@ const streamCases: Record<
   },
 };
 
+// A text delta frame whose text is absent or null is an empty delta (never the word "undefined" or "null"); a text
+// that is not a string is refused. Every adapter must agree.
+const deltaFrames = (text: unknown, hasText = true) => ({
+  openai: [
+    { type: "response.output_text.delta", ...(hasText ? { delta: text } : {}) },
+    {
+      type: "response.completed",
+      response: { id: "resp_1", usage: { input_tokens: 4, output_tokens: 1 } },
+    },
+  ],
+  anthropic: [
+    {
+      type: "message_start",
+      message: { id: "msg_1", usage: { input_tokens: 4, output_tokens: 1 } },
+    },
+    {
+      type: "content_block_start",
+      index: 0,
+      content_block: { type: "text", text: "" },
+    },
+    {
+      type: "content_block_delta",
+      index: 0,
+      delta: { type: "text_delta", ...(hasText ? { text } : {}) },
+    },
+    { type: "content_block_stop", index: 0 },
+    {
+      type: "message_delta",
+      delta: { stop_reason: "end_turn" },
+      usage: { output_tokens: 1 },
+    },
+    { type: "message_stop" },
+  ],
+});
+// An upstream id that is not a string is dropped, never passed on as an object or a number.
+const idFrames = (id: unknown) => {
+  const frames = deltaFrames("ok");
+  (frames.openai[1] as any).response.id = id;
+  (frames.anthropic[0] as any).message.id = id;
+  return frames;
+};
+Object.assign(streamCases, {
+  "upstream id number": idFrames(7),
+  "upstream id null": idFrames(null),
+  "upstream id object": idFrames({ a: 1 }),
+  "text delta absent": deltaFrames(undefined, false),
+  "text delta null": deltaFrames(null),
+  "text delta empty": deltaFrames(""),
+  "text delta number": deltaFrames(7),
+  "text delta boolean": deltaFrames(false),
+  "text delta object": deltaFrames({ a: 1 }),
+  "text delta array": deltaFrames(["x"]),
+});
+
 const toolsInput = inv({
   messages: [user],
   tools: [lookup, { name: "other", input_schema: { type: "object" } }],

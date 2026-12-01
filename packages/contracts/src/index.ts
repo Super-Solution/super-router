@@ -55,6 +55,26 @@ const jsonDepth = (value: unknown, limit: number): boolean => {
     return Object.values(value).every((v) => jsonDepth(v, limit - 1));
   return true;
 };
+// An unpaired surrogate cannot be written as UTF-8: Rust refuses it at decode, Go turns it into U+FFFD, and a
+// string that keeps it is sent upstream as an escape most providers reject. Refused here and in every backend.
+const LONE_SURROGATE =
+  /[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/;
+/**
+ * True when every string (and key) is well-formed UTF-16 and every number is finite (1e400 reads as Infinity).
+ * Stops descending past the schema depth limit: a deeper value is refused by `jsonDepth`, and this walk runs even
+ * when that refinement failed, so it must not recurse as deep as the input.
+ */
+const wellFormed = (value: unknown, depth = 0): boolean => {
+  if (typeof value === "string") return !LONE_SURROGATE.test(value);
+  if (typeof value === "number") return Number.isFinite(value);
+  if (depth > 40) return true;
+  if (Array.isArray(value)) return value.every((v) => wellFormed(v, depth + 1));
+  if (value && typeof value === "object")
+    return Object.entries(value).every(
+      ([k, v]) => !LONE_SURROGATE.test(k) && wellFormed(v, depth + 1),
+    );
+  return true;
+};
 const isJsonObject = (text: string): boolean => {
   try {
     const value: unknown = JSON.parse(text);
@@ -189,7 +209,11 @@ export const ResponseFormat = z
       .object({
         name: z.string().regex(/^[a-zA-Z0-9_-]{1,64}$/),
         description: z.string().max(1024).optional(),
-        schema: z.record(z.string(), z.unknown()),
+        // Bounded like a tool's `input_schema`: a deeper one would overflow the stack of the recursive walks that
+        // digest and store it, and so answer 500 to what is the caller's mistake.
+        schema: z
+          .record(z.string(), z.unknown())
+          .refine((s) => jsonDepth(s, 32)),
         // A schema is always enforced: `false` would ask for a best effort the router cannot promise.
         strict: z.literal(true).optional(),
       })
@@ -248,6 +272,7 @@ export const Invocation = z
   .superRefine((value, c) => {
     const { messages, tools, tool_choice: choice, task } = value.input;
     const issue = (message: string) => c.addIssue({ code: "custom", message });
+    if (!wellFormed(value)) return issue("ill-formed text or number");
     const names = new Set(tools?.map((t) => t.name));
     if (tools && names.size !== tools.length) issue("duplicate tool name");
     if (task && (tools || choice)) issue("a task cannot declare tools");
@@ -352,7 +377,9 @@ export const Service = z
         quality: z.number().min(0),
       })
       .strict(),
-    cost_scale: atoms.refine((x) => BigInt(x) > 0n),
+    // A refinement still runs after the pattern failed, and BigInt("none") throws: compare the text, which the
+    // pattern already pins to "0" or digits without a leading zero.
+    cost_scale: atoms.refine((x) => x !== "0"),
     latency_scale_ms: z.number().positive(),
     unknown_score: z.number().min(0).max(1).default(0),
   })

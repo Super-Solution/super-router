@@ -139,6 +139,45 @@ impl Campaigns {
             return Ok(Err(RedeemError::Unknown));
         }
 
+        // The guess is written down BEFORE it is looked up, then the limit is checked again counting it. Counting first and
+        // writing afterwards let a burst of parallel requests all read "no attempts yet" and all guess (200 guesses past a
+        // limit of 8 in a test), which matters most for a chosen code word. Written first, each request commits its own
+        // attempt before it counts, so at most `limit` of any burst can see a count within the limit.
+        let attempt: i64 = sqlx::query_scalar("INSERT INTO sc_attempts (customer, network, at) VALUES ($1, $2, $3) RETURNING id")
+            .bind(r.customer)
+            .bind(&network)
+            .bind(r.now_ms)
+            .fetch_one(&self.pool)
+            .await?;
+        let by_customer: i64 = sqlx::query_scalar("SELECT count(*) FROM sc_attempts WHERE customer = $1 AND at > $2")
+            .bind(r.customer)
+            .bind(window_start)
+            .fetch_one(&self.pool)
+            .await?;
+        let by_network: i64 = match &network {
+            Some(n) => {
+                sqlx::query_scalar("SELECT count(*) FROM sc_attempts WHERE network = $1 AND at > $2")
+                    .bind(n)
+                    .bind(window_start)
+                    .fetch_one(&self.pool)
+                    .await?
+            }
+            None => 0,
+        };
+        // Counting its own row, a request is over the limit when the count is above it.
+        if by_customer > limit || by_network > limit * 3 {
+            sqlx::query("DELETE FROM sc_attempts WHERE id = $1").bind(attempt).execute(&self.pool).await?;
+            let oldest: Option<i64> =
+                sqlx::query_scalar("SELECT min(at) FROM sc_attempts WHERE (customer = $1 OR network = $2) AND at > $3")
+                    .bind(r.customer)
+                    .bind(&network)
+                    .bind(window_start)
+                    .fetch_one(&self.pool)
+                    .await?;
+            let until_ms = oldest.unwrap_or(r.now_ms) + i64::from(s.code_fail_window_minutes) * MINUTE_MS;
+            return Ok(Err(RedeemError::Locked { until_ms }));
+        }
+
         let mut tx = self.pool.begin().await?;
         let row = sqlx::query(
             "SELECT c.id AS code, c.used, c.disabled_at AS code_disabled, c.hint,
@@ -151,16 +190,13 @@ impl Campaigns {
         .await?;
         let Some(row) = row else {
             tx.rollback().await?;
-            // A syntactically valid serial that is not stored is a real guess; a custom-shaped string is a guess too.
-            sqlx::query("INSERT INTO sc_attempts (customer, network, at) VALUES ($1, $2, $3)")
-                .bind(r.customer)
-                .bind(&network)
-                .bind(r.now_ms)
-                .execute(&self.pool)
-                .await?;
+            // A syntactically valid serial that is not stored is a real guess; a custom-shaped string is a guess too. Its
+            // attempt is already written down above and stays.
             sqlx::query("DELETE FROM sc_attempts WHERE at < $1").bind(r.now_ms - DAY_MS).execute(&self.pool).await?;
             return Ok(Err(RedeemError::Unknown));
         };
+        // A code that exists is not a guess: the attempt written down for it is taken back.
+        sqlx::query("DELETE FROM sc_attempts WHERE id = $1").bind(attempt).execute(&self.pool).await?;
         let code: String = row.get("code");
         let batch: String = row.get("batch");
         let amount: i64 = row.get("amount");

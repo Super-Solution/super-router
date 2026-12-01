@@ -364,18 +364,15 @@ fn thirty_seconds() -> i64 {
     30_000
 }
 
-fn max_usage_omitted(m: &Option<MeterLimits>) -> bool {
-    m.as_ref().is_none_or(MeterLimits::is_empty)
-}
-
 /// Bounds one invocation.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Limits {
     #[serde(default = "one")]
     pub max_output_tokens: i64,
-    /// `Some` with no entries is not the same as `None`: a chat request must not carry media limits at all.
-    #[serde(default, skip_serializing_if = "max_usage_omitted")]
+    /// `Some` with no entries is not the same as `None`: a chat request must not carry media limits at all, and the
+    /// canonical form (the idempotency digest) keeps the empty object, as the reference does.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub max_usage: Option<MeterLimits>,
     #[serde(default = "thirty_seconds")]
     pub timeout_ms: i64,

@@ -7,6 +7,7 @@ from collections.abc import AsyncIterator
 from dataclasses import dataclass
 
 MAX_FRAME_BYTES = 2_000_000  # one event, so a hostile upstream cannot exhaust memory
+_BOM = b"\xef\xbb\xbf"
 
 
 class FrameTooLarge(Exception):
@@ -25,11 +26,21 @@ async def read_sse(chunks: AsyncIterator[bytes]) -> AsyncIterator[Frame]:
     buffer = bytearray()
     event, size = "message", 0
     data: list[str] = []
+    started = False
+    scanned = 0  # the buffer before this offset has no newline: a long line arriving in small chunks is searched once
     async for chunk in chunks:
         buffer += chunk
-        while (end := buffer.find(b"\n")) >= 0:
+        if not started:
+            # A byte order mark at the very start of the stream is dropped, as TextDecoder does in the reference.
+            if len(buffer) < len(_BOM) and _BOM.startswith(bytes(buffer)):
+                continue
+            started = True
+            if buffer.startswith(_BOM):
+                del buffer[: len(_BOM)]
+        while (end := buffer.find(b"\n", scanned)) >= 0:
             raw = bytes(buffer[: end + 1])
             del buffer[: end + 1]
+            scanned = 0
             size += len(raw)
             if size > MAX_FRAME_BYTES:
                 raise FrameTooLarge
@@ -43,5 +54,6 @@ async def read_sse(chunks: AsyncIterator[bytes]) -> AsyncIterator[Frame]:
             elif line.startswith("data:"):
                 value = line[len("data:") :]
                 data.append(value[1:] if value.startswith(" ") else value)
+        scanned = len(buffer)
         if size + len(buffer) > MAX_FRAME_BYTES:
             raise FrameTooLarge

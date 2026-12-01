@@ -46,6 +46,11 @@ func safeNonNeg(n int64) bool { return n >= 0 && n <= maxSafe }
 // decodeStrict decodes JSON that must contain no null, no duplicate-free surprises and no unknown fields.
 // defaults runs on the generic tree first so absent keys get the reference's defaults.
 func decodeStrict(data []byte, nulls func(any) bool, defaults func(map[string]any) bool, into any) error {
+	// encoding/json replaces invalid UTF-8 with U+FFFD without saying so, which would change the text a caller
+	// sent; the reference, the Python backend and the Rust backend refuse the body.
+	if !utf8.Valid(data) {
+		return errInvalid
+	}
 	dec := json.NewDecoder(bytes.NewReader(data))
 	dec.UseNumber()
 	var tree any
@@ -55,9 +60,10 @@ func decodeStrict(data []byte, nulls func(any) bool, defaults func(map[string]an
 	if _, err := dec.Token(); err != io.EOF {
 		return errInvalid
 	}
-	if nulls(tree) {
+	if nulls(tree) || hasNonFinite(tree) {
 		return errInvalid
 	}
+	integralNumbers(tree)
 	root, ok := tree.(map[string]any)
 	if !ok {
 		return errInvalid
@@ -71,10 +77,111 @@ func decodeStrict(data []byte, nulls func(any) bool, defaults func(map[string]an
 	}
 	dec = json.NewDecoder(bytes.NewReader(normalized))
 	dec.DisallowUnknownFields()
-	if err := dec.Decode(into); err != nil {
+	if err := dec.Decode(into); err != nil || !ExactFieldNames(normalized, into) {
 		return errInvalid
 	}
 	return nil
+}
+
+// integralNumbers rewrites a number written with a fraction or an exponent but holding a whole value (1E2,
+// 100.0) as the integer it equals, in place. The reference reads every number as a double, so a client that
+// sends 30000.0 for a millisecond count is accepted there; encoding/json would refuse it for an int64 field.
+// A JSON Schema keeps its spelling, like everything else a caller may put in a free-form value.
+func integralNumbers(v any) {
+	switch x := v.(type) {
+	case []any:
+		for i, e := range x {
+			if n, ok := e.(json.Number); ok {
+				x[i] = wholeNumber(n)
+			} else {
+				integralNumbers(e)
+			}
+		}
+	case map[string]any:
+		for k, e := range x {
+			if n, ok := e.(json.Number); ok {
+				x[k] = wholeNumber(n)
+				continue
+			}
+			if _, schema := e.(map[string]any); schema && (k == "schema" || k == "input_schema") {
+				continue
+			}
+			integralNumbers(e)
+		}
+	}
+}
+
+func wholeNumber(n json.Number) json.Number {
+	text := string(n)
+	if !strings.ContainsAny(text, ".eE") {
+		return n
+	}
+	f, err := strconv.ParseFloat(text, 64)
+	if err != nil || math.IsInf(f, 0) || f != math.Trunc(f) || math.Abs(f) > maxSafe {
+		return n
+	}
+	return json.Number(strconv.FormatInt(int64(f), 10))
+}
+
+// hasLoneSurrogateEscape reports a \uD800-\uDFFF escape in a JSON string that is not half of a valid pair.
+// encoding/json turns one into U+FFFD without saying so, which would silently change the text sent upstream; the
+// reference keeps it and the Rust backend refuses it, so every backend refuses it.
+func hasLoneSurrogateEscape(data []byte) bool {
+	unit := func(i int) (rune, bool) {
+		if i+6 > len(data) || data[i] != '\\' || data[i+1] != 'u' {
+			return 0, false
+		}
+		n, err := strconv.ParseUint(string(data[i+2:i+6]), 16, 32)
+		return rune(n), err == nil
+	}
+	inString := false
+	for i := 0; i < len(data); i++ {
+		switch c := data[i]; {
+		case c == '"':
+			inString = !inString
+		case c == '\\' && inString:
+			if u, ok := unit(i); ok {
+				switch {
+				case u >= 0xD800 && u <= 0xDBFF:
+					low, ok := unit(i + 6)
+					if !ok || low < 0xDC00 || low > 0xDFFF {
+						return true
+					}
+					i += 11
+				case u >= 0xDC00 && u <= 0xDFFF:
+					return true
+				default:
+					i += 5
+				}
+			} else {
+				i++ // any other escape: skip the escaped byte so \" does not end the string
+			}
+		}
+	}
+	return false
+}
+
+// hasNonFinite reports a number that does not fit a double (1e400): the reference reads it as Infinity and
+// silently writes it back as null.
+func hasNonFinite(v any) bool {
+	switch x := v.(type) {
+	case json.Number:
+		f, err := strconv.ParseFloat(string(x), 64)
+		return err != nil && math.IsInf(f, 0)
+	case []any:
+		for _, e := range x {
+			if hasNonFinite(e) {
+				return true
+			}
+		}
+	case map[string]any:
+		for _, e := range x {
+			if hasNonFinite(e) {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // hasNull reports a null anywhere in the tree, except inside a JSON Schema (a tool's input_schema or a
@@ -192,6 +299,13 @@ func validMeterLimits(m MeterLimits) bool {
 func isTaskKind(k string) bool { _, ok := KindMeter[k]; return ok }
 
 func serviceDefaults(root map[string]any) bool {
+	// model and tier are plain strings here, so "" cannot be told from absent once decoded; the reference
+	// refuses a present id that is empty.
+	for _, key := range []string{"model", "tier"} {
+		if v, ok := root[key].(string); ok && v == "" {
+			return false
+		}
+	}
 	setDefault(root, "required_labels", []any{})
 	setDefault(root, "unknown_score", json.Number("0"))
 	ok := need(root, "id", "version", "mode", "offerings", "regions", "price", "max_attempts", "max_provider_cost",
@@ -378,6 +492,9 @@ func invocationDefaults(root map[string]any) bool {
 // (payer_mode "developer", max_output_tokens 1, timeout_ms 30000, stream false, no messages).
 func ParseInvocation(data []byte) (Invocation, error) {
 	var in Invocation
+	if hasLoneSurrogateEscape(data) {
+		return Invocation{}, InvalidRequest()
+	}
 	if err := decodeStrict(data, hasNull, invocationDefaults, &in); err != nil {
 		return Invocation{}, InvalidRequest()
 	}
@@ -456,7 +573,7 @@ func validInvocation(in *Invocation) bool {
 	}
 	if f := in.ResponseFormat; f != nil {
 		js := f.JSONSchema
-		if f.Type != "json_schema" || !schemaNameRe.MatchString(js.Name) || js.Schema == nil || js.Strict != nil && !*js.Strict ||
+		if f.Type != "json_schema" || !schemaNameRe.MatchString(js.Name) || js.Schema == nil || !jsonDepth(map[string]any(js.Schema), 32) || js.Strict != nil && !*js.Strict ||
 			js.Description != nil && length(*js.Description) > 1024 || in.Input.Task != nil {
 			return false
 		}

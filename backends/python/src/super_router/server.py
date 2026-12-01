@@ -27,6 +27,10 @@ from .router import DataStore, Router, publish_credit_rate_version
 from .routing import route
 
 MAX_BODY_BYTES = 256_000
+# POST /v1/inferences and the routing dry run carry whole conversations, tool schemas and images (API_SPEC.md: 4 MB).
+MAX_INFERENCE_BODY_BYTES = 4_000_000
+# A response write that the client still has not taken after this long ends the stream (see ``create_app``).
+STREAM_STALL_SECONDS = 30.0
 
 Scope = MutableMapping[str, Any]
 Receive = Callable[[], Awaitable[MutableMapping[str, Any]]]
@@ -74,14 +78,14 @@ class _ClientGone(Exception):
 class _Exchange:
     """One HTTP exchange: body reading with a size cap, response writing and disconnect detection."""
 
-    def __init__(self, receive: Receive, send: Send) -> None:
-        self._receive, self._send = receive, send
+    def __init__(self, receive: Receive, send: Send, stall: float = STREAM_STALL_SECONDS) -> None:
+        self._receive, self._send, self._stall = receive, send, stall
         self.disconnected = asyncio.Event()
         self.started = False
         self._watcher: asyncio.Task[None] | None = None
 
-    async def read_body(self, declared: int | None) -> bytes:
-        if declared is not None and declared > MAX_BODY_BYTES:
+    async def read_body(self, declared: int | None, limit: int = MAX_BODY_BYTES) -> bytes:
+        if declared is not None and declared > limit:
             raise RouterError("body_too_large", 413)
         chunks: list[bytes] = []
         size = 0
@@ -92,7 +96,7 @@ class _Exchange:
                 raise _ClientGone
             chunk = message.get("body", b"")
             size += len(chunk)
-            if size > MAX_BODY_BYTES:
+            if size > limit:
                 raise RouterError("body_too_large", 413)
             chunks.append(chunk)
             if not message.get("more_body"):
@@ -128,7 +132,16 @@ class _Exchange:
     async def write(self, chunk: bytes, more: bool = True) -> None:
         if self.disconnected.is_set():
             raise _ClientGone
-        await self._send({"type": "http.response.body", "body": chunk, "more_body": more})
+        try:
+            await asyncio.wait_for(
+                self._send({"type": "http.response.body", "body": chunk, "more_body": more}), self._stall
+            )
+        except asyncio.TimeoutError:
+            # A client that keeps the connection open but has stopped reading: treat it as gone, which stops the
+            # provider call. Otherwise the request, its provider call and its reservation wait for the client for as
+            # long as it likes.
+            self.disconnected.set()
+            raise _ClientGone from None
 
     async def json(self, status: int, value: Any, headers: list[tuple[str, str]] | None = None) -> None:
         raw = _dumps(value).encode()
@@ -176,9 +189,11 @@ def create_app(
     auth: Authenticator,
     mode: str = "self-host",
     logger: logging.Logger | None = None,
+    stream_stall: float = STREAM_STALL_SECONDS,
 ) -> Callable[[Scope, Receive, Send], Awaitable[None]]:
     """The ASGI application. ``mode`` is "self-host" (default) or "cloud"; cloud mode forbids bring-your-own-key
-    offerings and protects platform pricing from API keys."""
+    offerings and protects platform pricing from API keys. ``stream_stall`` is how long, in seconds, one response
+    write may wait for a client that has stopped reading before the stream is ended and the provider call stopped."""
     log = logger or _log
 
     async def app(scope: Scope, receive: Receive, send: Send) -> None:
@@ -197,7 +212,7 @@ def create_app(
         await _serve(scope, receive, send)
 
     async def _serve(scope: Scope, receive: Receive, send: Send) -> None:
-        x = _Exchange(receive, send)
+        x = _Exchange(receive, send, stream_stall)
         request_id = ""
         path = (scope.get("root_path", "") and scope["path"].removeprefix(scope["root_path"])) or scope["path"]
         method = scope["method"]
@@ -209,6 +224,8 @@ def create_app(
             token = headers.get("authorization", "").removeprefix("Bearer ")
             principal = await auth.authenticate(token)
             key = headers.get("idempotency-key", "")
+            if not key.isascii() or any(c != "\t" and not " " <= c <= "~" for c in key):
+                key = ""  # other bytes would be stored differently by each runtime: the key counts as missing
             if method == "POST" and not key:
                 raise RouterError("missing_idempotency_key", 400)
             declared = headers.get("content-length")
@@ -240,8 +257,8 @@ def create_app(
     async def _route(x: _Exchange, method: str, path: str, p: Principal, key: str, body_length: int | None) -> str:
         segments = path.strip("/").split("/")
 
-        async def body() -> Any:
-            raw = await x.read_body(body_length)
+        async def body(limit: int = MAX_BODY_BYTES) -> Any:
+            raw = await x.read_body(body_length, limit)
             x.watch()
             return _parse_json(raw)
 
@@ -263,7 +280,7 @@ def create_app(
             ]
             await x.json(200, {"data": data, "next_cursor": None})
         elif method == "POST" and path == "/v1/inferences":
-            return await _infer(x, p, await body(), key)
+            return await _infer(x, p, await body(MAX_INFERENCE_BODY_BYTES), key)
         elif len(segments) in (3, 4) and segments[0] == "v1" and segments[1] == "requests":
             id = segments[2]
             if len(segments) == 4 and segments[3] == "cancel" and method == "POST":
@@ -308,7 +325,7 @@ def create_app(
             await x.json(201, await store.publish(p, service, mode))
         elif method == "POST" and path == "/v1/admin/routing/dry-run":
             need("routing:write")
-            inv = parse_invocation(await body())
+            inv = parse_invocation(await body(MAX_INFERENCE_BODY_BYTES))
             service = await store.get_service(p, inv["service"], inv.get("service_version"))
             candidates, excluded = route(service, inv)
             await x.json(

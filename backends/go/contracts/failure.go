@@ -76,7 +76,7 @@ const RetryAfterMaxMs int64 = 86_400_000
 // rounded down, anything above RetryAfterMaxMs capped. The HTTP-date form is not read (false): it needs a clock the
 // provider package does not have, and the APIs this router talks to send seconds.
 func ParseRetryAfter(value string) (int64, bool) {
-	v := strings.TrimSpace(value)
+	v := strings.Trim(value, " \t") // spaces and tabs only: TrimSpace would also drop U+00A0, U+0085, form feed...
 	whole, fraction, hasDot := strings.Cut(v, ".")
 	digits := func(t string) bool {
 		for i := 0; i < len(t); i++ {

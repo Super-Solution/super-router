@@ -21,6 +21,7 @@ import (
 	"net/http"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/Super-Solution/super-router/backends/go/contracts"
 	"github.com/Super-Solution/super-router/backends/go/router"
@@ -91,6 +92,11 @@ type Options struct {
 	// platform pricing from API keys.
 	Mode   string
 	Logger *slog.Logger
+	// StreamStall is how long a streaming response may make no progress (one event write that is still not taken
+	// by the client) before the connection is cut and the provider call stopped. Default 30 s. A client that keeps
+	// the connection open but stops reading would otherwise hold the request, its provider call and its
+	// reservation until it closed, long past the request's own deadline.
+	StreamStall time.Duration
 }
 
 type handler struct {
@@ -134,6 +140,9 @@ func (h *handler) route(w http.ResponseWriter, r *http.Request, requestID *strin
 		return err
 	}
 	key := r.Header.Get("Idempotency-Key")
+	if !visibleASCII(key) {
+		key = "" // other bytes would be stored differently by each runtime (and Postgres refuses invalid UTF-8)
+	}
 	if r.Method == http.MethodPost && key == "" {
 		return contracts.NewError("missing_idempotency_key", 400)
 	}
@@ -290,7 +299,7 @@ func (h *handler) grant(w http.ResponseWriter, r *http.Request, p contracts.Prin
 	}
 	dec := json.NewDecoder(bytes.NewReader(body))
 	dec.DisallowUnknownFields()
-	if err := dec.Decode(&in); err != nil || in.Asset == "" || in.Amount == "" {
+	if err := dec.Decode(&in); err != nil || in.Asset == "" || in.Amount == "" || !utf8.Valid(body) || !contracts.ExactFieldNames(body, &in) {
 		return contracts.NewError("invalid_request", 400)
 	}
 	if in.Kind == "" {
@@ -352,9 +361,19 @@ func (h *handler) infer(w http.ResponseWriter, r *http.Request, p contracts.Prin
 	_ = json.Unmarshal(body, &probe)
 	var emit func(contracts.StreamEvent) error
 	streaming := false
+	arm := func() {}
 	if probe.Stream {
 		flusher, _ := w.(http.Flusher)
+		rc := http.NewResponseController(w)
+		stall := h.StreamStall
+		if stall <= 0 {
+			stall = 30 * time.Second
+		}
+		// Every write gets a fresh deadline, and the connection is left without one for the next request on it.
+		arm = func() { _ = rc.SetWriteDeadline(time.Now().Add(stall)) }
+		defer func() { _ = rc.SetWriteDeadline(time.Time{}) }()
 		emit = func(e contracts.StreamEvent) error {
+			arm()
 			if !streaming {
 				streaming = true
 				*requestID = e.RequestID
@@ -380,6 +399,7 @@ func (h *handler) infer(w http.ResponseWriter, r *http.Request, p contracts.Prin
 		}
 		// The stream is already open: end it with the failure as a final event.
 		code := errorOf(err).Code
+		arm()
 		_ = writeEvent(w, "request.failed", map[string]any{"type": "request.failed", "request_id": *requestID, "error": map[string]string{"code": code}})
 		if f, ok := w.(http.Flusher); ok {
 			f.Flush()
@@ -414,6 +434,16 @@ func writeEvent(w io.Writer, kind string, data map[string]any) error {
 	}
 	_, err = fmt.Fprintf(w, "event: %s\ndata: %s\n\n", kind, bytes.TrimRight(raw, "\n"))
 	return err
+}
+
+// visibleASCII reports whether s holds only tabs and printable ASCII, the header text every backend accepts.
+func visibleASCII(s string) bool {
+	for i := 0; i < len(s); i++ {
+		if c := s[i]; c != '\t' && (c < 0x20 || c > 0x7e) {
+			return false
+		}
+	}
+	return true
 }
 
 func readBody(w http.ResponseWriter, r *http.Request) ([]byte, error) {

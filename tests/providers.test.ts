@@ -212,3 +212,46 @@ test("both real adapter implementations can share one routed Service using HTTP 
     await store.close();
   }
 });
+test("a frame that parses but is not an event is invalid_upstream_event, not a TypeError", async () => {
+  for (const frame of [null, 5, "text", true]) {
+    const transport: typeof fetch = async () => sse([frame]);
+    for (const provider of [
+      new OpenAIProvider(() => "test-only", transport),
+      new AnthropicProvider(() => "test-only", transport),
+    ])
+      await assert.rejects(
+        () =>
+          Array.fromAsync(
+            provider.invoke(demoInput, offering, new AbortController().signal),
+          ),
+        /invalid_upstream_event/,
+        JSON.stringify(frame),
+      );
+  }
+});
+
+test("OpenAI usage counters are never coerced: strings, fractions, negatives and a non-object detail are invalid usage", () => {
+  const ok = { input_tokens: 10, output_tokens: 2 };
+  for (const raw of [
+    { ...ok, input_tokens: "10" },
+    { ...ok, output_tokens: "2" },
+    { ...ok, input_tokens: 10.5 },
+    { ...ok, output_tokens: -1 },
+    { ...ok, input_tokens: undefined },
+    { ...ok, input_tokens_details: "{}" },
+    { ...ok, input_tokens_details: [] },
+    { ...ok, input_tokens_details: { cached_tokens: "3" } },
+    { ...ok, input_tokens_details: { cache_write_tokens: -2 } },
+  ])
+    assert.throws(
+      () => normalizeOpenAI(raw),
+      (e: any) => e.code === "invalid_usage",
+      JSON.stringify(raw),
+    );
+  assert.deepEqual(normalizeOpenAI({ ...ok, input_tokens_details: null }), {
+    input: 10,
+    cached: 0,
+    cache_write: 0,
+    output: 2,
+  });
+});

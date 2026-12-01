@@ -39,6 +39,28 @@ func TestFramesAcrossChunkAndCRLFBoundaries(t *testing.T) {
 	}
 }
 
+func TestByteOrderMarkOpensTheStreamAndOnlyTheStream(t *testing.T) {
+	const bom = "\ufeff"
+	for name, tc := range map[string]struct {
+		input string
+		want  []string
+	}{
+		"first":  {bom + "data: a\ndata: b\n\n", []string{"a\nb"}},
+		"second": {bom + bom + "data: a\n\ndata: b\n\n", []string{"b"}},
+		"mid":    {"data: a\n\n" + bom + "data: b\n\ndata: c\n\n", []string{"a", "c"}},
+	} {
+		for _, r := range []io.Reader{strings.NewReader(tc.input), iotest.OneByteReader(strings.NewReader(tc.input))} {
+			var got []string
+			for _, f := range collect(t, r) {
+				got = append(got, f.Data)
+			}
+			if strings.Join(got, "|") != strings.Join(tc.want, "|") {
+				t.Errorf("%s: %q, want %q", name, got, tc.want)
+			}
+		}
+	}
+}
+
 func TestUnterminatedFrameIsDropped(t *testing.T) {
 	if got := collect(t, strings.NewReader("data: x\n\ndata: y")); len(got) != 1 {
 		t.Fatalf("%v", got)

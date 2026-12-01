@@ -169,7 +169,20 @@ export function createCustomerBillingBFF(config: BillingBFFConfig) {
     req: IncomingMessage,
     res: ServerResponse,
   ): Promise<boolean> {
-    const path = new URL(req.url ?? "/", config.origin).pathname;
+    // A target that names no URL (`//`, `http://[`) is not ours to answer: the host's other handlers see it. A target
+    // that starts with `//` is a path, not "host and path" as `new URL(target, origin)` would read it.
+    let path = "";
+    try {
+      const target = req.url ?? "/";
+      path = new URL(
+        target.startsWith("/")
+          ? new URL(config.origin).origin + target
+          : target,
+        config.origin,
+      ).pathname;
+    } catch {
+      return false;
+    }
     if (!path.startsWith("/api/")) return false;
     try {
       if (req.headers.host !== new URL(config.origin).host)

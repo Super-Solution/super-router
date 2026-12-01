@@ -438,7 +438,7 @@ func (r *Router) execute(ctx context.Context, p contracts.Principal, in contract
 				return send("output.delta", map[string]any{"text": ev.Text})
 			case "tool_call":
 				known := toolCalls[ev.Index]
-				if in.Input.Tools == nil || ev.Index < 0 || ev.Index > 1<<53-1 ||
+				if in.Input.Tools == nil || ev.Index < 0 || int64(ev.Index) > 1<<53-1 ||
 					known == nil && (len(toolCalls) >= 64 || ev.ID == "" || ev.Name == "") {
 					return &contracts.ProviderError{Code: "invalid_tool_call"}
 				}

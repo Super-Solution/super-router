@@ -214,6 +214,13 @@ export async function startPaidChat(
   });
   const root = fileURLToPath(new URL(".", import.meta.url));
   const server = createServer(async (req, res) => {
+    // Only a path names a page here. Anything else (`//`, `http://[`) would make `new URL` throw outside any try, and
+    // a rejected listener ends the process.
+    if (!/^\/(?![/\\])/.test(req.url ?? "/")) {
+      res.writeHead(400, { "Content-Type": "application/json" });
+      res.end('{"error":"bad_request"}');
+      return;
+    }
     const incoming = new URL(req.url ?? "/", origin),
       notify = incoming.pathname.match(
         /^\/api\/payments\/(sandbox|stripe|oen|epay)\/notify$/,

@@ -8,7 +8,7 @@
 
 ## 1. 共通契約
 
-- Base path：`/v1`；JSON 欄位採 snake_case，未知欄位預設拒絕。時間為 UTC RFC 3339，金額 atoms 為十進位整數字串。
+- Base path：`/v1`；JSON 欄位採 snake_case，未知欄位預設拒絕，欄位名稱區分大小寫（`MESSAGES` 不是 `messages`，在四個後端都一樣回 `invalid_request`）。整數欄位接受數值上是整數的寫法（`30000`、`3e4`、`30000.0` 都是 30000，與以 double 讀數字的參考實作一致），`100.5` 不行。字串裡成對以外的代理字元（如 `"\ud800"`）與超出 double 範圍的數字（`1e400`）一律回 `invalid_request`，不會被悄悄改成 U+FFFD 或 `null`；請求本文不是合法 UTF-8（或以 BOM 開頭）回 `invalid_json`，四個後端一致。JSON Schema 內的數字在計算冪等雜湊時一律照 JavaScript 的寫法（`1.0` 與 `1` 相同，大於 2^53 的整數取最接近的 double），所以同一個請求在任何後端的雜湊相同（`conformance/text.v1.json`）。時間為 UTC RFC 3339，金額 atoms 為十進位整數字串。
 - `Authorization: Bearer <key>`；key 決定 workspace、environment 與 scopes。一般 serving 請求不接受任意 workspace override。
 - 角色：`invoke`、`service:write`、`routing:write`、`billing:read`、`billing:write`、`connection:write`、`operations:read`、`platform:operate`。Scope 之外仍檢查資源歸屬與 customer 綁定。
 - 伺服器產生 `X-Request-Id`；呼叫端 trace ID 只能作關聯欄位，不能覆寫帳務主鍵。
@@ -33,8 +33,8 @@
 | Method / path | Scope | 說明 |
 | --- | --- | --- |
 | `GET /v1/services` | invoke | 可呼叫的已發布 Services，不暴露管理設定與成本 |
-| `GET /v1/services/{id}` | invoke | 能力、輸入限制、售價摘要、active version |
-| `GET /v1/models` | invoke | 已授權的公開模型資訊 |
+| `GET /v1/services/{id}` | invoke | 能力、輸入限制、售價摘要、active version。設計項目，尚未實作：四個伺服器只有清單 `GET /v1/services`，單一 Service 回 404 |
+| `GET /v1/models` | invoke | 已授權的公開模型資訊。只有 Super Router Cloud 提供；自架的四個伺服器（TypeScript、Go、Rust、Python）沒有這個端點，回 404 |
 | `POST /v1/inferences` | invoke | 執行 Service，支援 JSON／SSE |
 | `GET /v1/requests/{id}` | invoke 或 operations:read | 本 key 可見的請求狀態；管理員額外取得 trace |
 | `POST /v1/requests/{id}/cancel` | invoke | 請求取消；202 表示已接受，非上游停止或退款完成 |
@@ -115,9 +115,13 @@ data: {"request_id":"req_demo","sequence":3,"execution_status":"succeeded","bill
 
 Terminal event 為 `request.completed` 或 `request.failed`，最多一個；連線遺失可能完全收不到 terminal，客戶端必須 GET 狀態。HTTP headers 送出後錯誤使用 SSE event，不假裝能改 HTTP status。首個 output delta 後禁止透明 fallback。連線斷開預設觸發取消意圖；上游取消不確定時進 unknown／pending。SSE completed 可以 billing pending，最終帳務由 GET 或 webhook 得知。
 
+客戶端保持連線但停止讀取時，一次寫入超過 30 秒仍未被取走，伺服器會中斷連線並取消上游呼叫（結果與連線遺失相同：請求停在 `unknown` 或 `partial`，預留額度保留給 reconciliation）。TypeScript、Go、Python 的伺服器都有這個上限（`streamStallMs`、`StreamStall`、`stream_stall`）；Rust 不會被卡住，它把事件排進佇列，上游照常跑完。
+
 ## 4. 管理 API
 
 下表集合路徑均在 `/v1/admin` 下；GET detail 採 `/{id}`、列表按共通分頁。POST create 回 201，明確 action 回 200 或處理中 202。
+
+下表是各階段的設計範圍，不是目前已實作的路徑清單。已實作的管理路徑與形狀以 [`docs/generated/openapi.json`](generated/openapi.json) 為準（例如發布版本是 `POST /v1/admin/service-versions`，不是下表的 `/services/{id}/versions`）。
 
 | 資源／動作 | Methods | Scope / 階段 |
 | --- | --- | --- |
@@ -192,17 +196,15 @@ Publish 需驗證同租戶 references、能力、價格 asset、有限預算與�
 | HTTP | Code 範例 | 行為 |
 | --- | --- | --- |
 | 400 | invalid_request、missing_idempotency_key | 修正請求 |
-| 401 | invalid_key、expired_key | 不重試原憑證 |
+| 401 | invalid_key | 不重試原憑證；過期、撤銷、成員已停用的 key 都回這個碼 |
 | 403 | scope_denied、byok_not_allowed | 不以換 payer 繞過 |
 | 404 | resource_not_found | 跨租戶物件亦回 404，避免枚舉 |
 | 402 | insufficient_balance、budget_exceeded | 不發送上游；不自動換帳戶 |
 | 409 | idempotency_conflict、state_conflict | 查詢既有資源 |
-| 412 | revision_mismatch | 重新讀取後決定修改 |
 | 422 | unsupported_capability、no_eligible_offering | 修改能力／政策，不盲目重試 |
-| 429 | rate_limited | Retry-After；相同邏輯請求保持 key |
+| 429 | window_limit_reached | 訂閱的時段或每週額度用完；`details.resets_at` 是重置時間，`retryable` 說明等到重置是否有用；相同邏輯請求保持 key |
 | 502 | upstream_failed | 是否可重試由確定執行狀態決定 |
-| 503 | billing_unavailable、supply_unavailable | 尚未執行才能安全重送；保持 key |
-| 504 | execution_timeout | 必須先查 request 狀態，可能仍 pending |
+| 503 | provider_unavailable、execution_unknown | `provider_unavailable`：沒有可用的供應轉接器；`execution_unknown`：結果不確定；兩者都保持 key，回應附 request ID 時先查 request 狀態，可能仍 pending |
 
 固定政策無候選回 422；暫時全部供應不可用回 503。Unknown 結果須附已有 request ID，不能因 HTTP 5xx 就認定未執行。
 

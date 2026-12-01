@@ -27,6 +27,12 @@ export class PostgresStore implements DataStore {
   readonly pool: pg.Pool;
   constructor(url: string) {
     this.pool = new pg.Pool({ connectionString: url, max: 10 });
+    // The server can close a connection at any time (a restart, a failover, a proxy that drops idle sessions). An idle
+    // connection's failure comes out as an `error` event on the pool, and one that is checked out between two queries
+    // (inside a transaction) comes out on the client itself; with no listener Node ends the process. The pool drops the
+    // connection by itself and a query that is running fails through its own promise, so there is nothing to do here.
+    this.pool.on("error", () => {});
+    this.pool.on("connect", (client) => client.on("error", () => {}));
   }
   async close() {
     await this.pool.end();
@@ -57,6 +63,10 @@ export class PostgresStore implements DataStore {
         [4, "004_integration_bindings.sql"],
         [5, "005_checkouts.sql"],
         [6, "006_window_limits.sql"],
+        [7, "007_request_indexes.sql"],
+        [8, "008_reservation_indexes.sql"],
+        [9, "009_expiry_index.sql"],
+        [10, "010_refund_index.sql"],
       ] as const) {
         const done = await c.query(
           "SELECT 1 FROM sr_migrations WHERE version=$1",
@@ -745,7 +755,9 @@ export class PostgresStore implements DataStore {
   /** Never redispatch an expired uncertain attempt. Operator resolution requires evidence. */
   async recover() {
     const rows = await this.pool.query(
-      "SELECT * FROM sr_requests WHERE deadline<now() AND billing='reserved'",
+      // Only the key: `SELECT *` also pulls each request's service, legs and route jsonb (about 6 KB a row; 50,000 expired
+      // requests after an outage were 300 MB on the worker's heap, against 2 MB for these columns).
+      "SELECT workspace,environment,customer,id FROM sr_requests WHERE deadline<now() AND billing='reserved' ORDER BY deadline,id",
     );
     for (const r of rows.rows) {
       const p: Principal = {

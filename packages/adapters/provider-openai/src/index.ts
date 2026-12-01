@@ -7,15 +7,32 @@ import {
   type Invocation,
   type Offering,
 } from "@supersolutions/super-router-contracts";
+/** Text of a delta frame: absent or null is empty (as in the Go and Rust adapters), anything but a string is refused. */
+function deltaText(value: unknown): string {
+  if (value === undefined || value === null) return "";
+  if (typeof value !== "string")
+    throw new ProviderError(false, false, "invalid_upstream_event");
+  return value;
+}
+/** A usage counter: a non-negative safe integer. A string ("10") or a fraction is not coerced, it is invalid usage. */
+function counter(value: unknown, optional = false): number {
+  if (optional && (value === undefined || value === null)) return 0;
+  if (typeof value !== "number" || !Number.isSafeInteger(value) || value < 0)
+    throw new ProviderError(false, false, "invalid_usage");
+  return value;
+}
 export function normalizeOpenAI(raw: Record<string, any>) {
-  const input = raw.input_tokens,
-    cached = raw.input_tokens_details?.cached_tokens ?? 0,
-    write = raw.input_tokens_details?.cache_write_tokens ?? 0;
+  const details = raw.input_tokens_details ?? {};
+  if (typeof details !== "object" || Array.isArray(details))
+    throw new ProviderError(false, false, "invalid_usage");
+  const input = counter(raw.input_tokens),
+    cached = counter(details.cached_tokens, true),
+    write = counter(details.cache_write_tokens, true);
   return Meters.parse({
     input: input - cached - write,
     cached,
     cache_write: write,
-    output: raw.output_tokens,
+    output: counter(raw.output_tokens),
   });
 }
 /** The Responses API `input` list. Plain text messages pass through unchanged. */
@@ -172,8 +189,11 @@ export class OpenAIProvider implements Provider {
       } catch {
         throw new ProviderError(false, false, "invalid_upstream_event");
       }
+      // `data: null` or a bare number parses; it is not an event.
+      if (e === null || typeof e !== "object")
+        throw new ProviderError(false, false, "invalid_upstream_event");
       if (e.type === "response.output_text.delta")
-        yield { type: "delta" as const, text: String(e.delta) };
+        yield { type: "delta" as const, text: deltaText(e.delta) };
       if (
         e.type === "response.output_item.added" &&
         e.item?.type === "function_call"
@@ -228,7 +248,8 @@ export class OpenAIProvider implements Provider {
         yield {
           type: "usage" as const,
           usage: normalizeOpenAI(e.response.usage),
-          upstream_id: e.response.id,
+          upstream_id:
+            typeof e.response.id === "string" ? e.response.id : undefined,
         };
         terminal = true;
         yield {

@@ -19,6 +19,8 @@ try {
   await runRecoveryWorker(store, control, {
     signal: abort.signal,
     onRecovered: (n) => console.log("Recovered requests:", n),
+    // One failed pass (a database restart) must not end the process that settles everyone else's money.
+    onError: (e) => console.error("Recovery pass failed, trying again:", e),
   });
 } finally {
   await store.close();

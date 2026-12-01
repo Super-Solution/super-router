@@ -9863,6 +9863,736 @@
      }
     ],
     "error": "stream_interrupted"
+   },
+   {
+    "name": "upstream id number",
+    "invocation": {
+     "service": "chat",
+     "customer_id": "c1",
+     "payer_mode": "developer",
+     "input": {
+      "messages": [
+       {
+        "role": "user",
+        "content": "Find it"
+       }
+      ],
+      "tools": [
+       {
+        "name": "lookup",
+        "description": "Find a thing",
+        "input_schema": {
+         "type": "object",
+         "properties": {
+          "q": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "q"
+         ]
+        }
+       },
+       {
+        "name": "other",
+        "input_schema": {
+         "type": "object"
+        }
+       }
+      ]
+     },
+     "limits": {
+      "max_output_tokens": 32,
+      "timeout_ms": 30000
+     },
+     "stream": false
+    },
+    "frames": [
+     {
+      "type": "response.output_text.delta",
+      "delta": "ok"
+     },
+     {
+      "type": "response.completed",
+      "response": {
+       "id": 7,
+       "usage": {
+        "input_tokens": 4,
+        "output_tokens": 1
+       }
+      }
+     }
+    ],
+    "events": [
+     {
+      "type": "delta",
+      "text": "ok"
+     },
+     {
+      "type": "usage",
+      "usage": {
+       "input": 4,
+       "cached": 0,
+       "cache_write": 0,
+       "output": 1
+      }
+     },
+     {
+      "type": "done",
+      "completion": "succeeded"
+     }
+    ]
+   },
+   {
+    "name": "upstream id null",
+    "invocation": {
+     "service": "chat",
+     "customer_id": "c1",
+     "payer_mode": "developer",
+     "input": {
+      "messages": [
+       {
+        "role": "user",
+        "content": "Find it"
+       }
+      ],
+      "tools": [
+       {
+        "name": "lookup",
+        "description": "Find a thing",
+        "input_schema": {
+         "type": "object",
+         "properties": {
+          "q": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "q"
+         ]
+        }
+       },
+       {
+        "name": "other",
+        "input_schema": {
+         "type": "object"
+        }
+       }
+      ]
+     },
+     "limits": {
+      "max_output_tokens": 32,
+      "timeout_ms": 30000
+     },
+     "stream": false
+    },
+    "frames": [
+     {
+      "type": "response.output_text.delta",
+      "delta": "ok"
+     },
+     {
+      "type": "response.completed",
+      "response": {
+       "id": null,
+       "usage": {
+        "input_tokens": 4,
+        "output_tokens": 1
+       }
+      }
+     }
+    ],
+    "events": [
+     {
+      "type": "delta",
+      "text": "ok"
+     },
+     {
+      "type": "usage",
+      "usage": {
+       "input": 4,
+       "cached": 0,
+       "cache_write": 0,
+       "output": 1
+      }
+     },
+     {
+      "type": "done",
+      "completion": "succeeded"
+     }
+    ]
+   },
+   {
+    "name": "upstream id object",
+    "invocation": {
+     "service": "chat",
+     "customer_id": "c1",
+     "payer_mode": "developer",
+     "input": {
+      "messages": [
+       {
+        "role": "user",
+        "content": "Find it"
+       }
+      ],
+      "tools": [
+       {
+        "name": "lookup",
+        "description": "Find a thing",
+        "input_schema": {
+         "type": "object",
+         "properties": {
+          "q": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "q"
+         ]
+        }
+       },
+       {
+        "name": "other",
+        "input_schema": {
+         "type": "object"
+        }
+       }
+      ]
+     },
+     "limits": {
+      "max_output_tokens": 32,
+      "timeout_ms": 30000
+     },
+     "stream": false
+    },
+    "frames": [
+     {
+      "type": "response.output_text.delta",
+      "delta": "ok"
+     },
+     {
+      "type": "response.completed",
+      "response": {
+       "id": {
+        "a": 1
+       },
+       "usage": {
+        "input_tokens": 4,
+        "output_tokens": 1
+       }
+      }
+     }
+    ],
+    "events": [
+     {
+      "type": "delta",
+      "text": "ok"
+     },
+     {
+      "type": "usage",
+      "usage": {
+       "input": 4,
+       "cached": 0,
+       "cache_write": 0,
+       "output": 1
+      }
+     },
+     {
+      "type": "done",
+      "completion": "succeeded"
+     }
+    ]
+   },
+   {
+    "name": "text delta absent",
+    "invocation": {
+     "service": "chat",
+     "customer_id": "c1",
+     "payer_mode": "developer",
+     "input": {
+      "messages": [
+       {
+        "role": "user",
+        "content": "Find it"
+       }
+      ],
+      "tools": [
+       {
+        "name": "lookup",
+        "description": "Find a thing",
+        "input_schema": {
+         "type": "object",
+         "properties": {
+          "q": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "q"
+         ]
+        }
+       },
+       {
+        "name": "other",
+        "input_schema": {
+         "type": "object"
+        }
+       }
+      ]
+     },
+     "limits": {
+      "max_output_tokens": 32,
+      "timeout_ms": 30000
+     },
+     "stream": false
+    },
+    "frames": [
+     {
+      "type": "response.output_text.delta"
+     },
+     {
+      "type": "response.completed",
+      "response": {
+       "id": "resp_1",
+       "usage": {
+        "input_tokens": 4,
+        "output_tokens": 1
+       }
+      }
+     }
+    ],
+    "events": [
+     {
+      "type": "delta",
+      "text": ""
+     },
+     {
+      "type": "usage",
+      "usage": {
+       "input": 4,
+       "cached": 0,
+       "cache_write": 0,
+       "output": 1
+      },
+      "upstream_id": "resp_1"
+     },
+     {
+      "type": "done",
+      "completion": "succeeded"
+     }
+    ]
+   },
+   {
+    "name": "text delta null",
+    "invocation": {
+     "service": "chat",
+     "customer_id": "c1",
+     "payer_mode": "developer",
+     "input": {
+      "messages": [
+       {
+        "role": "user",
+        "content": "Find it"
+       }
+      ],
+      "tools": [
+       {
+        "name": "lookup",
+        "description": "Find a thing",
+        "input_schema": {
+         "type": "object",
+         "properties": {
+          "q": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "q"
+         ]
+        }
+       },
+       {
+        "name": "other",
+        "input_schema": {
+         "type": "object"
+        }
+       }
+      ]
+     },
+     "limits": {
+      "max_output_tokens": 32,
+      "timeout_ms": 30000
+     },
+     "stream": false
+    },
+    "frames": [
+     {
+      "type": "response.output_text.delta",
+      "delta": null
+     },
+     {
+      "type": "response.completed",
+      "response": {
+       "id": "resp_1",
+       "usage": {
+        "input_tokens": 4,
+        "output_tokens": 1
+       }
+      }
+     }
+    ],
+    "events": [
+     {
+      "type": "delta",
+      "text": ""
+     },
+     {
+      "type": "usage",
+      "usage": {
+       "input": 4,
+       "cached": 0,
+       "cache_write": 0,
+       "output": 1
+      },
+      "upstream_id": "resp_1"
+     },
+     {
+      "type": "done",
+      "completion": "succeeded"
+     }
+    ]
+   },
+   {
+    "name": "text delta empty",
+    "invocation": {
+     "service": "chat",
+     "customer_id": "c1",
+     "payer_mode": "developer",
+     "input": {
+      "messages": [
+       {
+        "role": "user",
+        "content": "Find it"
+       }
+      ],
+      "tools": [
+       {
+        "name": "lookup",
+        "description": "Find a thing",
+        "input_schema": {
+         "type": "object",
+         "properties": {
+          "q": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "q"
+         ]
+        }
+       },
+       {
+        "name": "other",
+        "input_schema": {
+         "type": "object"
+        }
+       }
+      ]
+     },
+     "limits": {
+      "max_output_tokens": 32,
+      "timeout_ms": 30000
+     },
+     "stream": false
+    },
+    "frames": [
+     {
+      "type": "response.output_text.delta",
+      "delta": ""
+     },
+     {
+      "type": "response.completed",
+      "response": {
+       "id": "resp_1",
+       "usage": {
+        "input_tokens": 4,
+        "output_tokens": 1
+       }
+      }
+     }
+    ],
+    "events": [
+     {
+      "type": "delta",
+      "text": ""
+     },
+     {
+      "type": "usage",
+      "usage": {
+       "input": 4,
+       "cached": 0,
+       "cache_write": 0,
+       "output": 1
+      },
+      "upstream_id": "resp_1"
+     },
+     {
+      "type": "done",
+      "completion": "succeeded"
+     }
+    ]
+   },
+   {
+    "name": "text delta number",
+    "invocation": {
+     "service": "chat",
+     "customer_id": "c1",
+     "payer_mode": "developer",
+     "input": {
+      "messages": [
+       {
+        "role": "user",
+        "content": "Find it"
+       }
+      ],
+      "tools": [
+       {
+        "name": "lookup",
+        "description": "Find a thing",
+        "input_schema": {
+         "type": "object",
+         "properties": {
+          "q": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "q"
+         ]
+        }
+       },
+       {
+        "name": "other",
+        "input_schema": {
+         "type": "object"
+        }
+       }
+      ]
+     },
+     "limits": {
+      "max_output_tokens": 32,
+      "timeout_ms": 30000
+     },
+     "stream": false
+    },
+    "frames": [
+     {
+      "type": "response.output_text.delta",
+      "delta": 7
+     },
+     {
+      "type": "response.completed",
+      "response": {
+       "id": "resp_1",
+       "usage": {
+        "input_tokens": 4,
+        "output_tokens": 1
+       }
+      }
+     }
+    ],
+    "events": [],
+    "error": "invalid_upstream_event"
+   },
+   {
+    "name": "text delta boolean",
+    "invocation": {
+     "service": "chat",
+     "customer_id": "c1",
+     "payer_mode": "developer",
+     "input": {
+      "messages": [
+       {
+        "role": "user",
+        "content": "Find it"
+       }
+      ],
+      "tools": [
+       {
+        "name": "lookup",
+        "description": "Find a thing",
+        "input_schema": {
+         "type": "object",
+         "properties": {
+          "q": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "q"
+         ]
+        }
+       },
+       {
+        "name": "other",
+        "input_schema": {
+         "type": "object"
+        }
+       }
+      ]
+     },
+     "limits": {
+      "max_output_tokens": 32,
+      "timeout_ms": 30000
+     },
+     "stream": false
+    },
+    "frames": [
+     {
+      "type": "response.output_text.delta",
+      "delta": false
+     },
+     {
+      "type": "response.completed",
+      "response": {
+       "id": "resp_1",
+       "usage": {
+        "input_tokens": 4,
+        "output_tokens": 1
+       }
+      }
+     }
+    ],
+    "events": [],
+    "error": "invalid_upstream_event"
+   },
+   {
+    "name": "text delta object",
+    "invocation": {
+     "service": "chat",
+     "customer_id": "c1",
+     "payer_mode": "developer",
+     "input": {
+      "messages": [
+       {
+        "role": "user",
+        "content": "Find it"
+       }
+      ],
+      "tools": [
+       {
+        "name": "lookup",
+        "description": "Find a thing",
+        "input_schema": {
+         "type": "object",
+         "properties": {
+          "q": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "q"
+         ]
+        }
+       },
+       {
+        "name": "other",
+        "input_schema": {
+         "type": "object"
+        }
+       }
+      ]
+     },
+     "limits": {
+      "max_output_tokens": 32,
+      "timeout_ms": 30000
+     },
+     "stream": false
+    },
+    "frames": [
+     {
+      "type": "response.output_text.delta",
+      "delta": {
+       "a": 1
+      }
+     },
+     {
+      "type": "response.completed",
+      "response": {
+       "id": "resp_1",
+       "usage": {
+        "input_tokens": 4,
+        "output_tokens": 1
+       }
+      }
+     }
+    ],
+    "events": [],
+    "error": "invalid_upstream_event"
+   },
+   {
+    "name": "text delta array",
+    "invocation": {
+     "service": "chat",
+     "customer_id": "c1",
+     "payer_mode": "developer",
+     "input": {
+      "messages": [
+       {
+        "role": "user",
+        "content": "Find it"
+       }
+      ],
+      "tools": [
+       {
+        "name": "lookup",
+        "description": "Find a thing",
+        "input_schema": {
+         "type": "object",
+         "properties": {
+          "q": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "q"
+         ]
+        }
+       },
+       {
+        "name": "other",
+        "input_schema": {
+         "type": "object"
+        }
+       }
+      ]
+     },
+     "limits": {
+      "max_output_tokens": 32,
+      "timeout_ms": 30000
+     },
+     "stream": false
+    },
+    "frames": [
+     {
+      "type": "response.output_text.delta",
+      "delta": [
+       "x"
+      ]
+     },
+     {
+      "type": "response.completed",
+      "response": {
+       "id": "resp_1",
+       "usage": {
+        "input_tokens": 4,
+        "output_tokens": 1
+       }
+      }
+     }
+    ],
+    "events": [],
+    "error": "invalid_upstream_event"
    }
   ]
  },
@@ -11919,6 +12649,1016 @@
      }
     ],
     "error": "stream_interrupted"
+   },
+   {
+    "name": "upstream id number",
+    "invocation": {
+     "service": "chat",
+     "customer_id": "c1",
+     "payer_mode": "developer",
+     "input": {
+      "messages": [
+       {
+        "role": "user",
+        "content": "Find it"
+       }
+      ],
+      "tools": [
+       {
+        "name": "lookup",
+        "description": "Find a thing",
+        "input_schema": {
+         "type": "object",
+         "properties": {
+          "q": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "q"
+         ]
+        }
+       },
+       {
+        "name": "other",
+        "input_schema": {
+         "type": "object"
+        }
+       }
+      ]
+     },
+     "limits": {
+      "max_output_tokens": 32,
+      "timeout_ms": 30000
+     },
+     "stream": false
+    },
+    "frames": [
+     {
+      "type": "message_start",
+      "message": {
+       "id": 7,
+       "usage": {
+        "input_tokens": 4,
+        "output_tokens": 1
+       }
+      }
+     },
+     {
+      "type": "content_block_start",
+      "index": 0,
+      "content_block": {
+       "type": "text",
+       "text": ""
+      }
+     },
+     {
+      "type": "content_block_delta",
+      "index": 0,
+      "delta": {
+       "type": "text_delta",
+       "text": "ok"
+      }
+     },
+     {
+      "type": "content_block_stop",
+      "index": 0
+     },
+     {
+      "type": "message_delta",
+      "delta": {
+       "stop_reason": "end_turn"
+      },
+      "usage": {
+       "output_tokens": 1
+      }
+     },
+     {
+      "type": "message_stop"
+     }
+    ],
+    "events": [
+     {
+      "type": "delta",
+      "text": "ok"
+     },
+     {
+      "type": "usage",
+      "usage": {
+       "input": 4,
+       "cached": 0,
+       "cache_write": 0,
+       "output": 1
+      }
+     },
+     {
+      "type": "done",
+      "completion": "succeeded"
+     }
+    ]
+   },
+   {
+    "name": "upstream id null",
+    "invocation": {
+     "service": "chat",
+     "customer_id": "c1",
+     "payer_mode": "developer",
+     "input": {
+      "messages": [
+       {
+        "role": "user",
+        "content": "Find it"
+       }
+      ],
+      "tools": [
+       {
+        "name": "lookup",
+        "description": "Find a thing",
+        "input_schema": {
+         "type": "object",
+         "properties": {
+          "q": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "q"
+         ]
+        }
+       },
+       {
+        "name": "other",
+        "input_schema": {
+         "type": "object"
+        }
+       }
+      ]
+     },
+     "limits": {
+      "max_output_tokens": 32,
+      "timeout_ms": 30000
+     },
+     "stream": false
+    },
+    "frames": [
+     {
+      "type": "message_start",
+      "message": {
+       "id": null,
+       "usage": {
+        "input_tokens": 4,
+        "output_tokens": 1
+       }
+      }
+     },
+     {
+      "type": "content_block_start",
+      "index": 0,
+      "content_block": {
+       "type": "text",
+       "text": ""
+      }
+     },
+     {
+      "type": "content_block_delta",
+      "index": 0,
+      "delta": {
+       "type": "text_delta",
+       "text": "ok"
+      }
+     },
+     {
+      "type": "content_block_stop",
+      "index": 0
+     },
+     {
+      "type": "message_delta",
+      "delta": {
+       "stop_reason": "end_turn"
+      },
+      "usage": {
+       "output_tokens": 1
+      }
+     },
+     {
+      "type": "message_stop"
+     }
+    ],
+    "events": [
+     {
+      "type": "delta",
+      "text": "ok"
+     },
+     {
+      "type": "usage",
+      "usage": {
+       "input": 4,
+       "cached": 0,
+       "cache_write": 0,
+       "output": 1
+      }
+     },
+     {
+      "type": "done",
+      "completion": "succeeded"
+     }
+    ]
+   },
+   {
+    "name": "upstream id object",
+    "invocation": {
+     "service": "chat",
+     "customer_id": "c1",
+     "payer_mode": "developer",
+     "input": {
+      "messages": [
+       {
+        "role": "user",
+        "content": "Find it"
+       }
+      ],
+      "tools": [
+       {
+        "name": "lookup",
+        "description": "Find a thing",
+        "input_schema": {
+         "type": "object",
+         "properties": {
+          "q": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "q"
+         ]
+        }
+       },
+       {
+        "name": "other",
+        "input_schema": {
+         "type": "object"
+        }
+       }
+      ]
+     },
+     "limits": {
+      "max_output_tokens": 32,
+      "timeout_ms": 30000
+     },
+     "stream": false
+    },
+    "frames": [
+     {
+      "type": "message_start",
+      "message": {
+       "id": {
+        "a": 1
+       },
+       "usage": {
+        "input_tokens": 4,
+        "output_tokens": 1
+       }
+      }
+     },
+     {
+      "type": "content_block_start",
+      "index": 0,
+      "content_block": {
+       "type": "text",
+       "text": ""
+      }
+     },
+     {
+      "type": "content_block_delta",
+      "index": 0,
+      "delta": {
+       "type": "text_delta",
+       "text": "ok"
+      }
+     },
+     {
+      "type": "content_block_stop",
+      "index": 0
+     },
+     {
+      "type": "message_delta",
+      "delta": {
+       "stop_reason": "end_turn"
+      },
+      "usage": {
+       "output_tokens": 1
+      }
+     },
+     {
+      "type": "message_stop"
+     }
+    ],
+    "events": [
+     {
+      "type": "delta",
+      "text": "ok"
+     },
+     {
+      "type": "usage",
+      "usage": {
+       "input": 4,
+       "cached": 0,
+       "cache_write": 0,
+       "output": 1
+      }
+     },
+     {
+      "type": "done",
+      "completion": "succeeded"
+     }
+    ]
+   },
+   {
+    "name": "text delta absent",
+    "invocation": {
+     "service": "chat",
+     "customer_id": "c1",
+     "payer_mode": "developer",
+     "input": {
+      "messages": [
+       {
+        "role": "user",
+        "content": "Find it"
+       }
+      ],
+      "tools": [
+       {
+        "name": "lookup",
+        "description": "Find a thing",
+        "input_schema": {
+         "type": "object",
+         "properties": {
+          "q": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "q"
+         ]
+        }
+       },
+       {
+        "name": "other",
+        "input_schema": {
+         "type": "object"
+        }
+       }
+      ]
+     },
+     "limits": {
+      "max_output_tokens": 32,
+      "timeout_ms": 30000
+     },
+     "stream": false
+    },
+    "frames": [
+     {
+      "type": "message_start",
+      "message": {
+       "id": "msg_1",
+       "usage": {
+        "input_tokens": 4,
+        "output_tokens": 1
+       }
+      }
+     },
+     {
+      "type": "content_block_start",
+      "index": 0,
+      "content_block": {
+       "type": "text",
+       "text": ""
+      }
+     },
+     {
+      "type": "content_block_delta",
+      "index": 0,
+      "delta": {
+       "type": "text_delta"
+      }
+     },
+     {
+      "type": "content_block_stop",
+      "index": 0
+     },
+     {
+      "type": "message_delta",
+      "delta": {
+       "stop_reason": "end_turn"
+      },
+      "usage": {
+       "output_tokens": 1
+      }
+     },
+     {
+      "type": "message_stop"
+     }
+    ],
+    "events": [
+     {
+      "type": "delta",
+      "text": ""
+     },
+     {
+      "type": "usage",
+      "usage": {
+       "input": 4,
+       "cached": 0,
+       "cache_write": 0,
+       "output": 1
+      },
+      "upstream_id": "msg_1"
+     },
+     {
+      "type": "done",
+      "completion": "succeeded"
+     }
+    ]
+   },
+   {
+    "name": "text delta null",
+    "invocation": {
+     "service": "chat",
+     "customer_id": "c1",
+     "payer_mode": "developer",
+     "input": {
+      "messages": [
+       {
+        "role": "user",
+        "content": "Find it"
+       }
+      ],
+      "tools": [
+       {
+        "name": "lookup",
+        "description": "Find a thing",
+        "input_schema": {
+         "type": "object",
+         "properties": {
+          "q": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "q"
+         ]
+        }
+       },
+       {
+        "name": "other",
+        "input_schema": {
+         "type": "object"
+        }
+       }
+      ]
+     },
+     "limits": {
+      "max_output_tokens": 32,
+      "timeout_ms": 30000
+     },
+     "stream": false
+    },
+    "frames": [
+     {
+      "type": "message_start",
+      "message": {
+       "id": "msg_1",
+       "usage": {
+        "input_tokens": 4,
+        "output_tokens": 1
+       }
+      }
+     },
+     {
+      "type": "content_block_start",
+      "index": 0,
+      "content_block": {
+       "type": "text",
+       "text": ""
+      }
+     },
+     {
+      "type": "content_block_delta",
+      "index": 0,
+      "delta": {
+       "type": "text_delta",
+       "text": null
+      }
+     },
+     {
+      "type": "content_block_stop",
+      "index": 0
+     },
+     {
+      "type": "message_delta",
+      "delta": {
+       "stop_reason": "end_turn"
+      },
+      "usage": {
+       "output_tokens": 1
+      }
+     },
+     {
+      "type": "message_stop"
+     }
+    ],
+    "events": [
+     {
+      "type": "delta",
+      "text": ""
+     },
+     {
+      "type": "usage",
+      "usage": {
+       "input": 4,
+       "cached": 0,
+       "cache_write": 0,
+       "output": 1
+      },
+      "upstream_id": "msg_1"
+     },
+     {
+      "type": "done",
+      "completion": "succeeded"
+     }
+    ]
+   },
+   {
+    "name": "text delta empty",
+    "invocation": {
+     "service": "chat",
+     "customer_id": "c1",
+     "payer_mode": "developer",
+     "input": {
+      "messages": [
+       {
+        "role": "user",
+        "content": "Find it"
+       }
+      ],
+      "tools": [
+       {
+        "name": "lookup",
+        "description": "Find a thing",
+        "input_schema": {
+         "type": "object",
+         "properties": {
+          "q": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "q"
+         ]
+        }
+       },
+       {
+        "name": "other",
+        "input_schema": {
+         "type": "object"
+        }
+       }
+      ]
+     },
+     "limits": {
+      "max_output_tokens": 32,
+      "timeout_ms": 30000
+     },
+     "stream": false
+    },
+    "frames": [
+     {
+      "type": "message_start",
+      "message": {
+       "id": "msg_1",
+       "usage": {
+        "input_tokens": 4,
+        "output_tokens": 1
+       }
+      }
+     },
+     {
+      "type": "content_block_start",
+      "index": 0,
+      "content_block": {
+       "type": "text",
+       "text": ""
+      }
+     },
+     {
+      "type": "content_block_delta",
+      "index": 0,
+      "delta": {
+       "type": "text_delta",
+       "text": ""
+      }
+     },
+     {
+      "type": "content_block_stop",
+      "index": 0
+     },
+     {
+      "type": "message_delta",
+      "delta": {
+       "stop_reason": "end_turn"
+      },
+      "usage": {
+       "output_tokens": 1
+      }
+     },
+     {
+      "type": "message_stop"
+     }
+    ],
+    "events": [
+     {
+      "type": "delta",
+      "text": ""
+     },
+     {
+      "type": "usage",
+      "usage": {
+       "input": 4,
+       "cached": 0,
+       "cache_write": 0,
+       "output": 1
+      },
+      "upstream_id": "msg_1"
+     },
+     {
+      "type": "done",
+      "completion": "succeeded"
+     }
+    ]
+   },
+   {
+    "name": "text delta number",
+    "invocation": {
+     "service": "chat",
+     "customer_id": "c1",
+     "payer_mode": "developer",
+     "input": {
+      "messages": [
+       {
+        "role": "user",
+        "content": "Find it"
+       }
+      ],
+      "tools": [
+       {
+        "name": "lookup",
+        "description": "Find a thing",
+        "input_schema": {
+         "type": "object",
+         "properties": {
+          "q": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "q"
+         ]
+        }
+       },
+       {
+        "name": "other",
+        "input_schema": {
+         "type": "object"
+        }
+       }
+      ]
+     },
+     "limits": {
+      "max_output_tokens": 32,
+      "timeout_ms": 30000
+     },
+     "stream": false
+    },
+    "frames": [
+     {
+      "type": "message_start",
+      "message": {
+       "id": "msg_1",
+       "usage": {
+        "input_tokens": 4,
+        "output_tokens": 1
+       }
+      }
+     },
+     {
+      "type": "content_block_start",
+      "index": 0,
+      "content_block": {
+       "type": "text",
+       "text": ""
+      }
+     },
+     {
+      "type": "content_block_delta",
+      "index": 0,
+      "delta": {
+       "type": "text_delta",
+       "text": 7
+      }
+     },
+     {
+      "type": "content_block_stop",
+      "index": 0
+     },
+     {
+      "type": "message_delta",
+      "delta": {
+       "stop_reason": "end_turn"
+      },
+      "usage": {
+       "output_tokens": 1
+      }
+     },
+     {
+      "type": "message_stop"
+     }
+    ],
+    "events": [],
+    "error": "invalid_upstream_event"
+   },
+   {
+    "name": "text delta boolean",
+    "invocation": {
+     "service": "chat",
+     "customer_id": "c1",
+     "payer_mode": "developer",
+     "input": {
+      "messages": [
+       {
+        "role": "user",
+        "content": "Find it"
+       }
+      ],
+      "tools": [
+       {
+        "name": "lookup",
+        "description": "Find a thing",
+        "input_schema": {
+         "type": "object",
+         "properties": {
+          "q": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "q"
+         ]
+        }
+       },
+       {
+        "name": "other",
+        "input_schema": {
+         "type": "object"
+        }
+       }
+      ]
+     },
+     "limits": {
+      "max_output_tokens": 32,
+      "timeout_ms": 30000
+     },
+     "stream": false
+    },
+    "frames": [
+     {
+      "type": "message_start",
+      "message": {
+       "id": "msg_1",
+       "usage": {
+        "input_tokens": 4,
+        "output_tokens": 1
+       }
+      }
+     },
+     {
+      "type": "content_block_start",
+      "index": 0,
+      "content_block": {
+       "type": "text",
+       "text": ""
+      }
+     },
+     {
+      "type": "content_block_delta",
+      "index": 0,
+      "delta": {
+       "type": "text_delta",
+       "text": false
+      }
+     },
+     {
+      "type": "content_block_stop",
+      "index": 0
+     },
+     {
+      "type": "message_delta",
+      "delta": {
+       "stop_reason": "end_turn"
+      },
+      "usage": {
+       "output_tokens": 1
+      }
+     },
+     {
+      "type": "message_stop"
+     }
+    ],
+    "events": [],
+    "error": "invalid_upstream_event"
+   },
+   {
+    "name": "text delta object",
+    "invocation": {
+     "service": "chat",
+     "customer_id": "c1",
+     "payer_mode": "developer",
+     "input": {
+      "messages": [
+       {
+        "role": "user",
+        "content": "Find it"
+       }
+      ],
+      "tools": [
+       {
+        "name": "lookup",
+        "description": "Find a thing",
+        "input_schema": {
+         "type": "object",
+         "properties": {
+          "q": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "q"
+         ]
+        }
+       },
+       {
+        "name": "other",
+        "input_schema": {
+         "type": "object"
+        }
+       }
+      ]
+     },
+     "limits": {
+      "max_output_tokens": 32,
+      "timeout_ms": 30000
+     },
+     "stream": false
+    },
+    "frames": [
+     {
+      "type": "message_start",
+      "message": {
+       "id": "msg_1",
+       "usage": {
+        "input_tokens": 4,
+        "output_tokens": 1
+       }
+      }
+     },
+     {
+      "type": "content_block_start",
+      "index": 0,
+      "content_block": {
+       "type": "text",
+       "text": ""
+      }
+     },
+     {
+      "type": "content_block_delta",
+      "index": 0,
+      "delta": {
+       "type": "text_delta",
+       "text": {
+        "a": 1
+       }
+      }
+     },
+     {
+      "type": "content_block_stop",
+      "index": 0
+     },
+     {
+      "type": "message_delta",
+      "delta": {
+       "stop_reason": "end_turn"
+      },
+      "usage": {
+       "output_tokens": 1
+      }
+     },
+     {
+      "type": "message_stop"
+     }
+    ],
+    "events": [],
+    "error": "invalid_upstream_event"
+   },
+   {
+    "name": "text delta array",
+    "invocation": {
+     "service": "chat",
+     "customer_id": "c1",
+     "payer_mode": "developer",
+     "input": {
+      "messages": [
+       {
+        "role": "user",
+        "content": "Find it"
+       }
+      ],
+      "tools": [
+       {
+        "name": "lookup",
+        "description": "Find a thing",
+        "input_schema": {
+         "type": "object",
+         "properties": {
+          "q": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "q"
+         ]
+        }
+       },
+       {
+        "name": "other",
+        "input_schema": {
+         "type": "object"
+        }
+       }
+      ]
+     },
+     "limits": {
+      "max_output_tokens": 32,
+      "timeout_ms": 30000
+     },
+     "stream": false
+    },
+    "frames": [
+     {
+      "type": "message_start",
+      "message": {
+       "id": "msg_1",
+       "usage": {
+        "input_tokens": 4,
+        "output_tokens": 1
+       }
+      }
+     },
+     {
+      "type": "content_block_start",
+      "index": 0,
+      "content_block": {
+       "type": "text",
+       "text": ""
+      }
+     },
+     {
+      "type": "content_block_delta",
+      "index": 0,
+      "delta": {
+       "type": "text_delta",
+       "text": [
+        "x"
+       ]
+      }
+     },
+     {
+      "type": "content_block_stop",
+      "index": 0
+     },
+     {
+      "type": "message_delta",
+      "delta": {
+       "stop_reason": "end_turn"
+      },
+      "usage": {
+       "output_tokens": 1
+      }
+     },
+     {
+      "type": "message_stop"
+     }
+    ],
+    "events": [],
+    "error": "invalid_upstream_event"
    }
   ]
  }

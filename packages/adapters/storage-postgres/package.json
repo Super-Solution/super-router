@@ -1,6 +1,7 @@
 {
   "name": "@supersolutions/super-router-storage-postgres",
-  "version": "0.5.0",
+  "version": "0.5.1",
+  "description": "PostgreSQL store for SuperRouter: migrations, tenant scoping, accounts, buckets, journal, requests, outbox and recovery.",
   "license": "Apache-2.0",
   "type": "module",
   "exports": {
@@ -19,10 +20,10 @@
     "build": "tsc -p tsconfig.json"
   },
   "dependencies": {
-    "@supersolutions/super-router-contracts": "0.5.0",
+    "@supersolutions/super-router-contracts": "0.5.1",
     "pg": "8.23.1",
-    "@supersolutions/super-router-core": "0.5.0",
-    "@supersolutions/super-router-payments": "0.5.0"
+    "@supersolutions/super-router-core": "0.5.1",
+    "@supersolutions/super-router-payments": "0.5.1"
   },
   "author": "SUPER SOLUTION LABS INC",
   "repository": {

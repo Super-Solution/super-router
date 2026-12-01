@@ -20,6 +20,16 @@ def as_dict(value: Any) -> dict[str, Any]:
     return value if isinstance(value, dict) else {}
 
 
+def delta_text(value: Any) -> str:
+    """The text of a delta frame: absent or null is empty (as in the other adapters); anything but a string is an
+    invalid upstream event, never the text "None" or "7"."""
+    if value is None:
+        return ""
+    if not isinstance(value, str):
+        raise ProviderError(False, False, "invalid_upstream_event")
+    return value
+
+
 def counter(source: Mapping[str, Any], key: str, required: bool = False) -> int | None:
     """A token counter from provider usage. A missing optional counter is None; a missing required one, or any present
     value that is not a non-negative integer, is an invalid usage record. Never default a required counter to zero:
