@@ -522,3 +522,18 @@ test("supply upper-bound violation becomes reconciliation, never hidden confirme
     await store.close();
   }
 });
+test("a connection the database closes while idle does not end the process, and the next query works", async () => {
+  const url = process.env.DATABASE_URL ?? LOCAL_DATABASE_URL;
+  const store = new PostgresStore(url);
+  const admin = new PostgresStore(url);
+  try {
+    const { rows } = await store.pool.query("SELECT pg_backend_pid() AS pid");
+    await admin.pool.query("SELECT pg_terminate_backend($1)", [rows[0].pid]);
+    // The pool hears about the closed idle connection a moment later; unhandled, that is an uncaught exception.
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    assert.equal((await store.pool.query("SELECT 1 AS one")).rows[0].one, 1);
+  } finally {
+    await admin.close();
+    await store.close();
+  }
+});
