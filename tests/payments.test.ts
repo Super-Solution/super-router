@@ -38,6 +38,27 @@ test("HMAC rejects tampered bodies, stale timestamps and missing signatures", ()
   assert.throws(() => verifyHmac(raw, "t=1000000000,v1=bad", "secret"));
   assert.throws(() => verifyHmac(raw, "", "secret"));
 });
+test("a forged signature header is a 401 for every shape, never a server error", () => {
+  const raw = Buffer.from('{"id":1}');
+  const t = Math.floor(Date.now() / 1000);
+  const good = sign(raw).split("v1=")[1];
+  const denied = (e: unknown) =>
+    e instanceof Error && (e as { code?: string }).code === "invalid_signature";
+  // 64 and 64-byte-equivalent multibyte values have the same string length as a real signature but not
+  // the same byte length, which made timingSafeEqual throw a RangeError.
+  for (const v1 of [
+    "\u00e9".repeat(good.length),
+    "\u00e9".repeat(64),
+    "\u4e2d".repeat(good.length),
+    "0".repeat(63),
+    "",
+  ])
+    assert.throws(
+      () => verifyHmac(raw, `t=${t},v1=${v1}`, "secret"),
+      denied,
+      JSON.stringify(v1.slice(0, 6)),
+    );
+});
 test("Stripe verifies merchant, checkout mode, signed events and authoritative payment status", async () => {
   let paid = false;
   const stripe = new StripePayments(

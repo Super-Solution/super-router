@@ -43,10 +43,12 @@ function https(value: string) {
     fail("invalid_payment_url");
   return u;
 }
+// Compared as bytes: two strings of equal length can differ in byte length ("é" is two bytes), and
+// timingSafeEqual throws on that, which turned a forged signature header into a server error.
 function equal(a: string, b: string) {
-  return (
-    a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b))
-  );
+  const x = Buffer.from(a),
+    y = Buffer.from(b);
+  return x.length === y.length && timingSafeEqual(x, y);
 }
 export function verifyHmac(
   raw: Buffer,
