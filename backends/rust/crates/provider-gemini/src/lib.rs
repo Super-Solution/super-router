@@ -215,10 +215,29 @@ struct FunctionCall {
 fn parse_chunk(data: &str) -> Result<Chunk, ProviderError> {
     let invalid = || perr(false, false, "invalid_upstream_event");
     let value: Value = serde_json::from_str(data).map_err(|_| invalid())?;
-    if !value.is_object() {
+    if !value.is_object() || !shape_ok(&value) {
         return Err(invalid());
     }
     serde_json::from_value(value).map_err(|_| invalid())
+}
+
+/// serde reads a JSON array as a struct (`[]` is an empty `Part`), which no other implementation does: every place
+/// the chunk expects an object has to hold one, or the chunk is refused as the Go adapter refuses it.
+fn shape_ok(chunk: &Value) -> bool {
+    let object_or_null = |v: Option<&Value>| v.is_none_or(|v| v.is_null() || v.is_object());
+    if !object_or_null(chunk.get("usageMetadata")) || !object_or_null(chunk.get("promptFeedback")) {
+        return false;
+    }
+    let Some(candidates) = chunk.get("candidates").filter(|c| !c.is_null()) else { return true };
+    let Some(candidates) = candidates.as_array() else { return false };
+    candidates.iter().all(|candidate| {
+        let Some(candidate) = candidate.as_object() else { return false };
+        let Some(content) = candidate.get("content").filter(|c| !c.is_null()) else { return true };
+        let Some(content) = content.as_object() else { return false };
+        let Some(parts) = content.get("parts").filter(|p| !p.is_null()) else { return true };
+        let Some(parts) = parts.as_array() else { return false };
+        parts.iter().all(|part| part.as_object().is_some_and(|part| object_or_null(part.get("functionCall"))))
+    })
 }
 
 /// Finish reasons (and `PROMPT_BLOCKED`, which this adapter assigns to a blocked prompt) that mean the content

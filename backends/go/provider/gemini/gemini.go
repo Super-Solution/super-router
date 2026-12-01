@@ -124,9 +124,10 @@ type part struct {
 }
 
 type chunk struct {
-	Candidates []struct {
+	// Pointers, so that a `null` element is seen and refused instead of read as an empty candidate or part.
+	Candidates []*struct {
 		Content *struct {
-			Parts []part `json:"parts"`
+			Parts []*part `json:"parts"`
 		} `json:"content"`
 		FinishReason *string `json:"finishReason"`
 	} `json:"candidates"`
@@ -235,9 +236,21 @@ func (p *Provider) Invoke(ctx context.Context, in contracts.Invocation, offering
 		if c.UsageMetadata != nil {
 			usage = c.UsageMetadata
 		}
+		for _, cand := range c.Candidates {
+			if cand == nil {
+				return bad
+			}
+			if cand.Content != nil {
+				for _, pt := range cand.Content.Parts {
+					if pt == nil {
+						return bad
+					}
+				}
+			}
+		}
 		if len(c.Candidates) > 0 {
 			cand := c.Candidates[0]
-			var parts []part
+			var parts []*part
 			if cand.Content != nil {
 				parts = cand.Content.Parts
 			}

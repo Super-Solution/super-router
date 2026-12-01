@@ -309,6 +309,13 @@ stream("a call without a name", [
 stream("arguments that are not an object", [
   { candidates: [{ content: { role: "model", parts: [{ functionCall: { name: "lookup", args: "q" } }] }, finishReason: "STOP" }], usageMetadata: { promptTokenCount: 1 } },
 ], [], "invalid_upstream_event");
+// A chunk is an object all the way down: a `null` candidate or part, or an array where an object belongs, is a
+// malformed event in every implementation (serde reads `[]` as an empty struct, so Rust has to refuse it on purpose).
+const okChunk = { candidates: [{ content: text("Hi"), finishReason: "STOP" }], usageMetadata: { promptTokenCount: 1, totalTokenCount: 1 } };
+stream("a null candidate", [{ candidates: [null] }, okChunk], [], "invalid_upstream_event");
+stream("a null part", [{ candidates: [{ content: { role: "model", parts: [null] } }] }, okChunk], [], "invalid_upstream_event");
+stream("a part that is an array", [{ candidates: [{ content: { role: "model", parts: [[]] }, finishReason: "STOP" }], usageMetadata: { promptTokenCount: 1, totalTokenCount: 1 } }], [], "invalid_upstream_event");
+stream("usage metadata that is an array", [{ candidates: [{ content: text("Hi"), finishReason: "STOP" }], usageMetadata: [] }], [], "invalid_upstream_event");
 stream("ends without a finish reason", [
   { candidates: [{ content: text("Hel") }], usageMetadata: { promptTokenCount: 5, totalTokenCount: 5 }, responseId: "r8" },
 ], [{ type: "delta", text: "Hel" }], "stream_interrupted");
