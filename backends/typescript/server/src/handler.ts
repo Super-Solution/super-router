@@ -42,9 +42,12 @@ async function rawBody(
   }
   return Buffer.concat(chunks);
 }
+// Strict: invalid UTF-8 is an error, not U+FFFD (Buffer#toString replaces it, silently changing what the caller sent),
+// and a byte order mark stays a character so that it is refused as JSON, as it is by the Go and Rust backends.
+const utf8 = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
 async function body(request: Request, limit?: number): Promise<any> {
   try {
-    return JSON.parse((await rawBody(request, limit)).toString());
+    return JSON.parse(utf8.decode(await rawBody(request, limit)));
   } catch (e) {
     if (e instanceof RouterError) throw e;
     throw new RouterError("invalid_json");

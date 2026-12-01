@@ -46,6 +46,11 @@ func safeNonNeg(n int64) bool { return n >= 0 && n <= maxSafe }
 // decodeStrict decodes JSON that must contain no null, no duplicate-free surprises and no unknown fields.
 // defaults runs on the generic tree first so absent keys get the reference's defaults.
 func decodeStrict(data []byte, nulls func(any) bool, defaults func(map[string]any) bool, into any) error {
+	// encoding/json replaces invalid UTF-8 with U+FFFD without saying so, which would change the text a caller
+	// sent; the reference, the Python backend and the Rust backend refuse the body.
+	if !utf8.Valid(data) {
+		return errInvalid
+	}
 	dec := json.NewDecoder(bytes.NewReader(data))
 	dec.UseNumber()
 	var tree any

@@ -65,3 +65,23 @@ type textCase struct {
 		MaxOutput *int64 `json:"limits.max_output_tokens"`
 	} `json:"expect"`
 }
+
+// TestInvalidUTF8IsRefused: encoding/json replaces invalid UTF-8 with U+FFFD, which would silently change the text a
+// caller sent. The reference, Python and Rust refuse the body, so Go does too.
+func TestInvalidUTF8IsRefused(t *testing.T) {
+	body := func(content string) []byte {
+		return []byte(`{"service":"chat","customer_id":"c1","input":{"messages":[{"role":"user","content":"` + content +
+			`"}]},"limits":{"max_output_tokens":32,"timeout_ms":30000}}`)
+	}
+	if _, err := ParseInvocation(body("aéb")); err != nil {
+		t.Fatalf("valid multibyte text refused: %v", err)
+	}
+	for name, content := range map[string]string{"lone byte": "a\xffb", "overlong": "a\xc0\xafb", "encoded surrogate": "a\xed\xa0\x80b"} {
+		if _, err := ParseInvocation(body(content)); err == nil {
+			t.Errorf("%s: accepted", name)
+		}
+	}
+	if _, err := ParseInvocation(append([]byte("\xef\xbb\xbf"), body("x")...)); err == nil {
+		t.Error("byte order mark: accepted")
+	}
+}

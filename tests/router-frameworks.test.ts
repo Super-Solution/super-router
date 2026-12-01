@@ -196,3 +196,52 @@ test("an offering whose provider is named like an Object.prototype member is an 
     (e: unknown) => (e as { code?: string }).code === "provider_unavailable",
   );
 });
+
+test("a body that is not valid UTF-8 or starts with a byte order mark is invalid_json, not text with U+FFFD in it", async () => {
+  const { handler, key } = await fixture();
+  const valid = JSON.stringify(demoInput);
+  const bytes = (pieces: (string | number[])[]) =>
+    Buffer.concat(
+      pieces.map((p) =>
+        typeof p === "string" ? Buffer.from(p) : Buffer.from(p),
+      ),
+    );
+  const content = JSON.stringify(demoInput).split(
+    JSON.stringify(demoInput.input.messages[0].content),
+  );
+  assert.equal(content.length, 2, "the fixture's message text must be unique");
+  const post = (body: Buffer, idem: string) =>
+    handler(
+      new Request("http://localhost/v1/inferences", {
+        method: "POST",
+        headers: {
+          authorization: "Bearer " + key,
+          "idempotency-key": idem,
+          "content-type": "application/json",
+        },
+        body,
+      }),
+    );
+  const cases: [string, Buffer][] = [
+    ["a lone 0xFF byte", bytes([content[0] + '"a', [0xff], 'b"' + content[1]])],
+    [
+      "an overlong 0xC0 0xAF",
+      bytes([content[0] + '"a', [0xc0, 0xaf], 'b"' + content[1]]),
+    ],
+    [
+      "a UTF-8 encoded surrogate",
+      bytes([content[0] + '"a', [0xed, 0xa0, 0x80], 'b"' + content[1]]),
+    ],
+    ["a byte order mark", bytes([[0xef, 0xbb, 0xbf], valid])],
+  ];
+  for (const [name, body] of cases) {
+    const response = await post(body, "utf8-" + name.length);
+    assert.equal(response.status, 400, name);
+    assert.equal(
+      ((await response.json()) as any).error.code,
+      "invalid_json",
+      name,
+    );
+  }
+  assert.equal((await post(Buffer.from(valid), "utf8-ok")).status, 200);
+});
