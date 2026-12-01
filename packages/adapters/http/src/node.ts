@@ -130,7 +130,17 @@ export function nodeListener(
   options: AdapterOptions = {},
 ) {
   return async (req: IncomingMessage, res: ServerResponse): Promise<void> => {
-    await serve(handler, req, res, options);
+    try {
+      await serve(handler, req, res, options);
+    } catch (error) {
+      // `node:http` ignores what a listener returns, so a rejection here would be unhandled and end the process: one
+      // response whose stream broke must cost that connection, not the server.
+      if (!res.destroyed) res.destroy();
+      (
+        options.onStreamError ??
+        ((e) => console.error("super-router: a response stream failed", e))
+      )(error);
+    }
   };
 }
 

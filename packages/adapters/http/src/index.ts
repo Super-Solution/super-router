@@ -13,6 +13,13 @@ export interface AdapterOptions {
    * the stream, and what it holds, until it closed.
    */
   streamStallMs?: number;
+  /**
+   * Called when the response body fails after the headers were sent (the stream errored, or a write failed). The
+   * connection is closed first. `nodeListener` has no caller to hand the error to, so without this it is logged with
+   * `console.error` instead of becoming an unhandled rejection that ends the process. Express and Fastify pass the
+   * error to their own error handling.
+   */
+  onStreamError?: (error: unknown) => void;
 }
 
 export const defaultOnError = (): Response =>

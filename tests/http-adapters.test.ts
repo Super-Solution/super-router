@@ -222,3 +222,45 @@ test("a client that stops reading does not hold a stream open: it is cut after s
     server.close();
   }
 });
+
+test("nodeListener: a response stream that fails costs that connection, not the process", async () => {
+  const unhandled: unknown[] = [];
+  const onUnhandled = (e: unknown) => unhandled.push(e);
+  process.on("unhandledRejection", onUnhandled);
+  const reported: unknown[] = [];
+  const broken = () =>
+    new Response(
+      new ReadableStream({
+        start(c) {
+          c.enqueue(new TextEncoder().encode("event: a\n\n"));
+        },
+        async pull(c) {
+          await new Promise((r) => setTimeout(r, 10));
+          c.error(new TypeError("stream broke"));
+        },
+      }),
+      { headers: { "content-type": "text/event-stream" } },
+    );
+  const server = createServer(
+    nodeListener(broken, { onStreamError: (e) => reported.push(e) }),
+  );
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  const { port } = server.address() as AddressInfo;
+  try {
+    const first = await fetch(`http://127.0.0.1:${port}/`);
+    await first.text().catch(() => undefined);
+    await new Promise((r) => setTimeout(r, 50));
+    assert.deepEqual(unhandled, []);
+    assert.equal(reported.length, 1);
+    assert.match(String((reported[0] as Error).message), /stream broke/);
+    // The server is still serving.
+    const second = await fetch(`http://127.0.0.1:${port}/`);
+    assert.equal(second.status, 200);
+    await second.text().catch(() => undefined);
+  } finally {
+    process.off("unhandledRejection", onUnhandled);
+    server.closeAllConnections();
+    server.close();
+  }
+});
