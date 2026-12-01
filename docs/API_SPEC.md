@@ -194,17 +194,15 @@ Publish 需驗證同租戶 references、能力、價格 asset、有限預算與�
 | HTTP | Code 範例 | 行為 |
 | --- | --- | --- |
 | 400 | invalid_request、missing_idempotency_key | 修正請求 |
-| 401 | invalid_key、expired_key | 不重試原憑證 |
+| 401 | invalid_key | 不重試原憑證；過期、撤銷、成員已停用的 key 都回這個碼 |
 | 403 | scope_denied、byok_not_allowed | 不以換 payer 繞過 |
 | 404 | resource_not_found | 跨租戶物件亦回 404，避免枚舉 |
 | 402 | insufficient_balance、budget_exceeded | 不發送上游；不自動換帳戶 |
 | 409 | idempotency_conflict、state_conflict | 查詢既有資源 |
-| 412 | revision_mismatch | 重新讀取後決定修改 |
 | 422 | unsupported_capability、no_eligible_offering | 修改能力／政策，不盲目重試 |
-| 429 | rate_limited | Retry-After；相同邏輯請求保持 key |
+| 429 | window_limit_reached | 訂閱的時段或每週額度用完；`details.resets_at` 是重置時間，`retryable` 說明等到重置是否有用；相同邏輯請求保持 key |
 | 502 | upstream_failed | 是否可重試由確定執行狀態決定 |
-| 503 | billing_unavailable、supply_unavailable | 尚未執行才能安全重送；保持 key |
-| 504 | execution_timeout | 必須先查 request 狀態，可能仍 pending |
+| 503 | provider_unavailable、execution_unknown | `provider_unavailable`：沒有可用的供應轉接器；`execution_unknown`：結果不確定；兩者都保持 key，回應附 request ID 時先查 request 狀態，可能仍 pending |
 
 固定政策無候選回 422；暫時全部供應不可用回 503。Unknown 結果須附已有 request ID，不能因 HTTP 5xx 就認定未執行。
 
