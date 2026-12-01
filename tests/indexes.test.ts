@@ -15,13 +15,15 @@ test("the queries that grow with request history are served by indexes", async (
     await store.migrate();
     const names = (
       await store.pool.query(
-        "SELECT indexname FROM pg_indexes WHERE tablename IN ('sr_requests','sr_attempts')",
+        "SELECT indexname FROM pg_indexes WHERE tablename IN ('sr_requests','sr_attempts','sr_buckets','sr_entitlements')",
       )
     ).rows.map((r) => r.indexname);
     for (const name of [
       "sr_attempts_request",
       "sr_requests_page",
       "sr_requests_customer_time",
+      "sr_buckets_account",
+      "sr_entitlements_bucket",
     ])
       assert.ok(names.includes(name), name + " is missing");
   } finally {
