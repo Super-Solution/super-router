@@ -901,3 +901,55 @@ test("P2 bootstrap uses caller-held key without persisting plaintext; restricted
     await store.close();
   }
 });
+
+test("P2 tenant sweep: every id-taking control and store call refuses another workspace's ids and leaves the owner's state alone", async () => {
+  const f = await setup(),
+    g = await setup();
+  try {
+    // f: an order, a request, a rotated key
+    const order: any = await f.control.createOrder(f.admin, f.sub.id, f.integration.id, "ord-" + randomUUID());
+    await f.control.grantCredits(f.admin, { customer_id: "customer_demo", asset: f.plan.asset, amount: "10000", source_kind: "purchased", reason: "sandbox purchased credits" }, "g-" + randomUUID());
+    const router = new Router(f.store, { mock: new MockProvider() }, digestKey);
+    const out: any = await router.infer(f.app, demoInput, "inv-" + randomUUID());
+    const reqId = (await f.store.recent(f.admin, 1))[0].id;
+    const key2 = await f.control.issueKey(f.admin, { member_id: "app", customer_id: "customer_demo", scopes: ["invoke"], service_ids: ["chat"], expires_at: new Date(Date.now() + days).toISOString() }, "k2-" + randomUUID());
+    const calls: [string, () => Promise<unknown>][] = [
+      ["revokeKey", () => g.control.revokeKey(g.admin, key2.id, "x" + randomUUID())],
+      ["rotateKey", () => g.control.rotateKey(g.admin, key2.id, "x" + randomUUID())],
+      ["getSubscription", () => g.control.getSubscription(g.admin, f.sub.id)],
+      ["cancelSubscription", () => g.control.cancelSubscription(g.admin, f.sub.id, "x" + randomUUID())],
+      ["schedulePlan", () => g.control.schedulePlan(g.admin, f.sub.id, { plan_id: "basic", plan_version: 1 }, "x" + randomUUID())],
+      ["createOrder", () => g.control.createOrder(g.admin, f.sub.id, g.integration.id, "x" + randomUUID())],
+      ["checkout", () => g.control.checkout(g.admin, order.id)],
+      ["reconcilePayment", () => g.control.reconcilePayment(g.admin, order.id)],
+      ["store.get", () => g.store.get(g.app, reqId)],
+      ["store.output", () => g.store.output(g.app, reqId)],
+      ["store.cancel", () => g.store.cancel(g.app, reqId)],
+      ["store.getService version", () => g.store.getService(g.admin, "chat", 999)],
+    ];
+    const leaks: string[] = [];
+    for (const [name, call] of calls) {
+      try {
+        const r: any = await call();
+        const s = JSON.stringify(r ?? null);
+        if (name.startsWith("store.getService")) continue;
+        // a result that carries f's ids is a leak; a call that changes f's state is too
+        if (s.includes(f.sub.id) || s.includes(order.id) || s.includes(reqId) || s.includes(key2.id)) leaks.push(name + " returned " + s.slice(0, 120));
+        else leaks.push(name + " succeeded (no f data in result): " + s.slice(0, 80));
+      } catch (e: any) {
+        // Any refusal is fine as long as it says the resource is not there: the caller must not learn that the id exists.
+        assert.equal(e.code, "resource_not_found", name + ": " + (e.code ?? e.message));
+      }
+    }
+    // f's state is untouched: the subscription is not cancelled, the key still works, the request is still there.
+    const after: any = await f.control.getSubscription(f.admin, f.sub.id);
+    assert.notEqual(after.status, "cancelled");
+    assert.ok(!after.cancel_at_period_end);
+    assert.ok(await f.control.authenticate(key2.token!));
+    assert.ok(await f.store.get(f.app, reqId));
+    assert.deepEqual(leaks, []);
+  } finally {
+    await f.store.close();
+    await g.store.close();
+  }
+});
