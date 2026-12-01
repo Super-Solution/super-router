@@ -133,10 +133,13 @@ class _Exchange:
         if self.disconnected.is_set():
             raise _ClientGone
         try:
-            await asyncio.wait_for(self._send({"type": "http.response.body", "body": chunk, "more_body": more}), self._stall)
+            await asyncio.wait_for(
+                self._send({"type": "http.response.body", "body": chunk, "more_body": more}), self._stall
+            )
         except asyncio.TimeoutError:
-            # A client that keeps the connection open but has stopped reading: treat it as gone, which stops the provider
-            # call. Otherwise the request, its provider call and its reservation wait for the client for as long as it likes.
+            # A client that keeps the connection open but has stopped reading: treat it as gone, which stops the
+            # provider call. Otherwise the request, its provider call and its reservation wait for the client for as
+            # long as it likes.
             self.disconnected.set()
             raise _ClientGone from None
 
@@ -189,8 +192,8 @@ def create_app(
     stream_stall: float = STREAM_STALL_SECONDS,
 ) -> Callable[[Scope, Receive, Send], Awaitable[None]]:
     """The ASGI application. ``mode`` is "self-host" (default) or "cloud"; cloud mode forbids bring-your-own-key
-    offerings and protects platform pricing from API keys. ``stream_stall`` is how long, in seconds, one response write may
-    wait for a client that has stopped reading before the stream is ended and the provider call stopped."""
+    offerings and protects platform pricing from API keys. ``stream_stall`` is how long, in seconds, one response
+    write may wait for a client that has stopped reading before the stream is ended and the provider call stopped."""
     log = logger or _log
 
     async def app(scope: Scope, receive: Receive, send: Send) -> None:
