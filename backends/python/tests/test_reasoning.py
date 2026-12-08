@@ -269,3 +269,42 @@ async def test_thinking_sampling_limits_with_nothing_left_are_422_naming_the_par
         assert (e.value.message or "").startswith(want)
     assert mock.offerings == []
     assert [leg.held for leg in await store.balance(OWNER)] == ["0"]
+
+
+async def test_rejects_skip_an_offering_with_or_without_an_effort():
+    mock = SamplingMock()
+    dear = offering(id="b", reasoning={"levels": ["high"], "wire": "openai.reasoning.effort"})
+    dear["price"] = {**dear["price"], "input": "9", "output": "9"}
+    strict = offering(
+        id="a", reasoning={"levels": ["high"], "wire": "openai.reasoning.effort"}, rejects=["temperature"]
+    )
+    _, router = await router_with([strict, dear], {"ok": mock})
+    for key, inv in [
+        ("k1", sampled(None, {"temperature": 0.2})),
+        ("k2", sampled("high", {"temperature": 0.2})),
+        ("k3", sampled(None, {"top_p": 0.5})),
+        ("k4", invocation()),
+    ]:
+        assert (await router.infer(OWNER, inv, key))["execution_status"] == "succeeded"
+    assert mock.offerings == ["b", "b", "a", "a"]
+
+
+async def test_rejects_with_nothing_left_are_422_unsupported_parameter_ahead_of_capability():
+    mock = SamplingMock()
+    store, router = await router_with(
+        [
+            offering(id="a", reasoning=ANTHROPIC, rejects=["top_p", "temperature"]),
+            offering(id="b", reasoning=ANTHROPIC),
+        ],
+        {"ok": mock},
+    )
+    # a refuses both controls (top_p is listed first, so it is named); b conflicts with thinking.
+    with pytest.raises(RouterError) as e:
+        await router.infer(OWNER, sampled("high", {"temperature": 1, "top_p": 0.5}), "k1")
+    assert (e.value.code, e.value.status, e.value.details) == ("unsupported_parameter", 422, {"parameter": "top_p"})
+    assert '"top_p"' in (e.value.message or "")
+    assert mock.offerings == []
+    # top_p 0.96 is allowed under thinking: a refuses it outright, b serves.
+    assert (await router.infer(OWNER, sampled("high", {"top_p": 0.96}), "k2"))["execution_status"] == "succeeded"
+    assert mock.offerings == ["b"]
+    assert [leg.held for leg in await store.balance(OWNER)] == ["0"]

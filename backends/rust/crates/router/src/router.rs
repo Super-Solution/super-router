@@ -368,6 +368,20 @@ impl Router {
         }
         let (candidates, mut excluded) = route_at(&service, &input, (self.clock)())?;
         if candidates.is_empty() {
+            // An offering refused for a sampling control passed every check before it, the effort included: the
+            // control is what stands in the way, so it is named (`unsupported_parameter`, ahead of every
+            // `unsupported_capability`).
+            let all = service.all_offerings();
+            let rejected = excluded
+                .iter()
+                .filter(|x| x.reason == super_router_routing::PARAMETER_REJECTED)
+                .find_map(|x| all.iter().find(|o| o.id == x.id).and_then(|o| o.rejected_param(input.sampling.as_ref())));
+            if let Some(param) = rejected {
+                let mut e = fail("unsupported_parameter", 422)
+                    .with_message(format!("sampling parameter \"{param}\" is not accepted by any eligible offering of this service"));
+                e.details = Some(serde_json::Map::from_iter([("parameter".to_string(), json!(param))]));
+                return Err(e.into());
+            }
             // An offering that accepts the effort but not with this sampling says more than one that lacks the effort:
             // the request goes through once the named parameter is dropped.
             if excluded.iter().any(|x| x.reason == "reasoning_sampling_conflict") {

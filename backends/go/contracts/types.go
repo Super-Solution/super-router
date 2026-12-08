@@ -200,6 +200,23 @@ func (r *ReasoningCapability) Accepts(effort string) bool {
 	return r != nil && contains(r.Levels, effort)
 }
 
+// SamplingParams lists the sampling controls an offering may refuse (Offering.Rejects).
+var SamplingParams = []string{"temperature", "top_p"}
+
+// RejectedParam names the first sampling control the call sets that the offering refuses (Rejects, in its order), or
+// "". It applies with or without Reasoning: the offering data says the model refuses the control outright.
+func (o *Offering) RejectedParam(in Invocation) string {
+	if o.Rejects == nil || in.Sampling == nil {
+		return ""
+	}
+	for _, p := range *o.Rejects {
+		if p == "temperature" && in.Sampling.Temperature != nil || p == "top_p" && in.Sampling.TopP != nil {
+			return p
+		}
+	}
+	return ""
+}
+
 // ThinkingWire is the wire whose adapter turns thinking on with the effort: the Anthropic adapter sends
 // `thinking: {type: "adaptive"}` next to output_config.effort, and only when the request carries Reasoning.
 const ThinkingWire = "anthropic.output_config.effort"
@@ -264,10 +281,13 @@ type Offering struct {
 	MaxInputTokens  int64                     `json:"max_input_tokens"`
 	MaxOutputTokens int64                     `json:"max_output_tokens"`
 	Reasoning       *ReasoningCapability      `json:"reasoning,omitempty"`
-	Price           pricing.Price             `json:"price"`
-	LatencyMs       *float64                  `json:"latency_ms,omitempty"`
-	Reliability     *float64                  `json:"reliability,omitempty"`
-	Quality         *float64                  `json:"quality,omitempty"`
+	// Rejects lists the sampling controls (SamplingParams) this offering refuses: a call that sets one is not routed
+	// here (parameter_rejected). A pointer, so that an empty list is kept as sent.
+	Rejects     *[]string     `json:"rejects,omitempty"`
+	Price       pricing.Price `json:"price"`
+	LatencyMs   *float64      `json:"latency_ms,omitempty"`
+	Reliability *float64      `json:"reliability,omitempty"`
+	Quality     *float64      `json:"quality,omitempty"`
 }
 
 // HasCapability reports whether the offering declares an optional capability (tools, structured_output).

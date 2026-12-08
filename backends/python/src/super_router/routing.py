@@ -23,6 +23,13 @@ THINKING_WIRE = "anthropic.output_config.effort"
 ``thinking: {type: "adaptive"}`` next to ``output_config.effort``, and only when the request carries ``reasoning``."""
 
 
+def rejected_param(offering: Mapping[str, Any], invocation: Mapping[str, Any]) -> str | None:
+    """The first sampling control the call sets that the offering refuses (``rejects``, in its order), or None. It
+    applies with or without ``reasoning``: the offering data says the model refuses the control outright."""
+    sampling = invocation.get("sampling") or {}
+    return next((p for p in offering.get("rejects", ()) if p in sampling), None)
+
+
 def thinking_sampling_conflict(invocation: Mapping[str, Any]) -> str | None:
     """The sampling control a request with ``reasoning`` cannot send on :data:`THINKING_WIRE`, or None.
 
@@ -100,6 +107,8 @@ def route(service: Mapping[str, Any], invocation: Mapping[str, Any]) -> tuple[li
             "levels", ()
         ):
             reason = "reasoning_unsupported"
+        elif rejected_param(o, invocation) is not None:
+            reason = "parameter_rejected"
         elif (
             "reasoning" in invocation
             and o["reasoning"]["wire"] == THINKING_WIRE

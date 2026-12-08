@@ -250,3 +250,40 @@ async fn thinking_sampling_limits_with_nothing_left_are_422_naming_the_parameter
     assert!(provider.offerings.lock().unwrap().is_empty());
     assert_eq!(f.held().await, ["0"]);
 }
+
+#[tokio::test]
+async fn rejects_skip_an_offering_with_or_without_an_effort() {
+    let provider = Arc::new(Sampled::default());
+    let strict = offering("a", &format!("{},\"rejects\":[\"temperature\"]", with_reasoning(OPENAI)));
+    let dear =
+        offering("b", &with_reasoning(OPENAI)).replace(r#""input":"1""#, r#""input":"9""#).replace(r#""output":"1""#, r#""output":"9""#);
+    let f = setup(provider.clone(), &[strict, dear]).await;
+    for (idem, extra) in [
+        ("k1", r#","sampling":{"temperature":0.2}"#),
+        ("k2", r#","reasoning":{"effort":"high"},"sampling":{"temperature":0.2}"#),
+        ("k3", r#","sampling":{"top_p":0.5}"#),
+        ("k4", ""),
+    ] {
+        let (status, body) = f.infer(idem, extra).await;
+        assert_eq!(status, StatusCode::OK, "{extra}: {body}");
+    }
+    assert_eq!(*provider.offerings.lock().unwrap(), ["b", "b", "a", "a"]);
+}
+
+#[tokio::test]
+async fn rejects_with_nothing_left_are_422_unsupported_parameter_ahead_of_capability() {
+    let provider = Arc::new(Sampled::default());
+    let strict = offering("a", &format!("{},\"rejects\":[\"top_p\",\"temperature\"]", with_reasoning(ANTHROPIC)));
+    let f = setup(provider.clone(), &[strict, offering("b", &with_reasoning(ANTHROPIC))]).await;
+    // `a` refuses both controls (top_p is listed first, so it is named); `b` conflicts with thinking.
+    let (status, body) = f.infer("k1", r#","reasoning":{"effort":"high"},"sampling":{"temperature":1,"top_p":0.5}"#).await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY, "{body}");
+    assert_eq!((&body["error"]["code"], &body["error"]["details"]), (&json!("unsupported_parameter"), &json!({"parameter": "top_p"})));
+    assert!(body["error"]["message"].as_str().unwrap().contains(r#""top_p""#), "{body}");
+    assert!(provider.offerings.lock().unwrap().is_empty());
+    // top_p 0.96 is allowed under thinking: `a` refuses it outright, `b` serves.
+    let (status, body) = f.infer("k2", r#","reasoning":{"effort":"high"},"sampling":{"top_p":0.96}"#).await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    assert_eq!(*provider.offerings.lock().unwrap(), ["b"]);
+    assert_eq!(f.held().await, ["0"]);
+}

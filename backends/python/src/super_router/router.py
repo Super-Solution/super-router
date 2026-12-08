@@ -38,7 +38,7 @@ from .contracts import (
     valid_meters,
 )
 from .pricing import MEDIA_KEYS, RouterError, bound, charge, compile_credit_price
-from .routing import Candidate, route, thinking_sampling_message
+from .routing import Candidate, rejected_param, route, thinking_sampling_message
 
 Clock = Callable[[], int]
 """Epoch milliseconds. Stores and the router accept one so tests control time."""
@@ -322,6 +322,25 @@ class Router:
         if inv["limits"]["max_output_tokens"] > service["max_output_tokens"]:
             raise RouterError("unsupported_capability", 422)
         candidates, excluded = route(service, inv)
+        # An offering refused for a sampling control passed every check before it, the effort included: the control is
+        # what stands in the way, so it is named (unsupported_parameter, ahead of every unsupported_capability).
+        rejected = next(
+            (
+                p
+                for x in excluded
+                if not candidates and x["reason"] == "parameter_rejected"
+                for o in service["offerings"]
+                if o["id"] == x["id"] and (p := rejected_param(o, inv)) is not None
+            ),
+            None,
+        )
+        if rejected is not None:
+            raise RouterError(
+                "unsupported_parameter",
+                422,
+                details={"parameter": rejected},
+                message=f'sampling parameter "{rejected}" is not accepted by any eligible offering of this service',
+            )
         # An offering that accepts the effort but not with this sampling says more than one that lacks the effort: the
         # request goes through once the named parameter is dropped.
         if not candidates and any(x["reason"] == "reasoning_sampling_conflict" for x in excluded):

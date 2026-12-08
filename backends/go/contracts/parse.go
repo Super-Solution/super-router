@@ -367,7 +367,7 @@ func validOffering(o *Offering) bool {
 	if o.MaxInputTokens < 1 || o.MaxInputTokens > 1_000_000 || o.MaxOutputTokens < 1 || o.MaxOutputTokens > MaxOutputTokens {
 		return false
 	}
-	if !validPrice(o.Price) || !validReasoningCapability(o.Reasoning) {
+	if !validPrice(o.Price) || !validReasoningCapability(o.Reasoning) || !validRejects(o.Rejects) {
 		return false
 	}
 	if o.LatencyMs != nil && !(*o.LatencyMs >= 0) {
@@ -612,6 +612,21 @@ func validReasoningCapability(r *ReasoningCapability) bool {
 		seen[l] = true
 	}
 	return r.Default == nil || seen[*r.Default]
+}
+
+// validRejects: every entry a SamplingParams name, no repeats. An empty list refuses nothing.
+func validRejects(r *[]string) bool {
+	if r == nil {
+		return true
+	}
+	seen := map[string]bool{}
+	for _, p := range *r {
+		if !contains(SamplingParams, p) || seen[p] {
+			return false
+		}
+		seen[p] = true
+	}
+	return true
 }
 
 func validContent(s string) bool { n := length(s); return n >= 1 && n <= 32000 }

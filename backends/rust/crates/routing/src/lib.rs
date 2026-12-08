@@ -16,6 +16,9 @@ use serde::{Deserialize, Serialize};
 use super_router_contracts::{parse_utc_millis, thinking_sampling_conflict, Invocation, Offering, RouterError, Service, THINKING_WIRE};
 use super_router_pricing::{atoms, bound, charge, valid_unit_name, Price, Usage};
 
+/// The exclusion reason of an offering that refuses a sampling control the call sets.
+pub const PARAMETER_REJECTED: &str = "parameter_rejected";
+
 /// An offering that passed every hard limit.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Candidate {
@@ -105,9 +108,15 @@ fn exclusion(service: &Service, input: &Invocation, o: &Offering, now_ms: i64) -
         if !o.reasoning.as_ref().is_some_and(|c| c.accepts(&r.effort)) {
             return Some("reasoning_unsupported");
         }
-        if o.reasoning.as_ref().is_some_and(|c| c.wire == THINKING_WIRE) && thinking_sampling_conflict(input).is_some() {
-            return Some("reasoning_sampling_conflict");
-        }
+    }
+    if o.rejected_param(input.sampling.as_ref()).is_some() {
+        return Some(PARAMETER_REJECTED);
+    }
+    if input.reasoning.is_some()
+        && o.reasoning.as_ref().is_some_and(|c| c.wire == THINKING_WIRE)
+        && thinking_sampling_conflict(input).is_some()
+    {
+        return Some("reasoning_sampling_conflict");
     }
     if input.response_format.is_some() && !o.has_capability("structured_output") {
         return Some("structured_output_unsupported");

@@ -214,3 +214,62 @@ func TestThinkingSamplingLimitsWithNothingLeftIs422NamingTheParameter(t *testing
 		t.Fatalf("%v", balance)
 	}
 }
+
+func rejects(params ...string) *[]string { return &params }
+
+func TestRejectsSkipAnOfferingWithOrWithoutAnEffort(t *testing.T) {
+	strict, loose := samplingMock{router.NewMockProvider("success")}, samplingMock{router.NewMockProvider("success")}
+	f := reasoningFixture(t, func(s *contracts.Service) {
+		second := s.Offerings[0]
+		second.ID, second.Provider = "b", "loose"
+		second.Price.Input, second.Price.Output = "9", "9"
+		second.Reasoning = capability("openai.reasoning.effort", "high")
+		s.Offerings[0].Provider = "strict"
+		s.Offerings[0].Reasoning = capability("openai.reasoning.effort", "high")
+		s.Offerings[0].Rejects = rejects("temperature")
+		s.Offerings = append(s.Offerings, second)
+	}, map[string]contracts.Provider{"strict": strict, "loose": loose})
+	for i, extra := range []string{
+		`,"sampling":{"temperature":0.2}`,                               // refused: the other offering serves
+		`,"reasoning":{"effort":"high"},"sampling":{"temperature":0.2}`, // with an effort too
+		`,"sampling":{"top_p":0.5}`,                                     // not listed: the cheaper offering serves
+		``,
+	} {
+		res := f.do(t, "POST", "/v1/inferences", "owner-key", "k"+string(rune('a'+i)), strings.Replace(body, "%s", extra, 1))
+		if res.StatusCode != 200 {
+			t.Fatalf("%s: status %d", extra, res.StatusCode)
+		}
+	}
+	if strict.Calls() != 2 || loose.Calls() != 2 {
+		t.Fatalf("strict %d, loose %d", strict.Calls(), loose.Calls())
+	}
+}
+
+func TestRejectsWithNothingLeftIs422UnsupportedParameterAheadOfCapability(t *testing.T) {
+	mock := samplingMock{router.NewMockProvider("success")}
+	f := reasoningFixture(t, func(s *contracts.Service) {
+		second := s.Offerings[0]
+		second.ID = "b"
+		second.Reasoning = capability("anthropic.output_config.effort", "high")
+		s.Offerings[0].Reasoning = capability("anthropic.output_config.effort", "high")
+		s.Offerings[0].Rejects = rejects("top_p", "temperature")
+		s.Offerings = append(s.Offerings, second)
+	}, map[string]contracts.Provider{"ok": mock})
+	// a refuses both controls (top_p is listed first, so it is named); b conflicts with thinking.
+	res := f.do(t, "POST", "/v1/inferences", "owner-key", "k1", strings.Replace(body, "%s", `,"reasoning":{"effort":"high"},"sampling":{"temperature":1,"top_p":0.5}`, 1))
+	if res.StatusCode != 422 {
+		t.Fatalf("status %d", res.StatusCode)
+	}
+	e := decode(t, res)["error"].(map[string]any)
+	if e["code"] != "unsupported_parameter" || !reflect.DeepEqual(e["details"], map[string]any{"parameter": "top_p"}) || !strings.Contains(e["message"].(string), `"top_p"`) {
+		t.Fatalf("%v", e)
+	}
+	if mock.Calls() != 0 {
+		t.Fatalf("provider called %d times", mock.Calls())
+	}
+	// top_p 0.96 is allowed under thinking: a refuses it outright, b serves.
+	ok := f.do(t, "POST", "/v1/inferences", "owner-key", "k2", strings.Replace(body, "%s", `,"reasoning":{"effort":"high"},"sampling":{"top_p":0.96}`, 1))
+	if ok.StatusCode != 200 || mock.Calls() != 1 {
+		t.Fatalf("status %d, calls %d", ok.StatusCode, mock.Calls())
+	}
+}

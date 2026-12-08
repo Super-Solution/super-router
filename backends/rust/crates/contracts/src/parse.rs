@@ -10,8 +10,8 @@ use super_router_pricing::{valid_atoms, valid_id, valid_unit_name, Price};
 use crate::datetime::valid_datetime;
 use crate::tools::json_depth;
 use crate::types::{
-    is_media, kind_meter, safe_non_neg, Invocation, MeterLimits, Offering, ReasoningCapability, RouterError, Sampling, Service,
-    MAX_OUTPUT_TOKENS, MAX_SAFE, MAX_TIMEOUT_MS, REASONING_LEVELS, REASONING_WIRES,
+    is_media, kind_meter, safe_non_neg, valid_rejects, Invocation, MeterLimits, Offering, ReasoningCapability, RouterError, Sampling,
+    Service, MAX_OUTPUT_TOKENS, MAX_SAFE, MAX_TIMEOUT_MS, REASONING_LEVELS, REASONING_WIRES,
 };
 
 /// The error every `parse_*` function returns for input the reference would reject.
@@ -178,7 +178,7 @@ fn valid_offering(o: &Offering) -> bool {
     if o.source != "platform" && o.source != "byok" {
         return false;
     }
-    if o.reasoning.as_ref().is_some_and(|r| !valid_reasoning_capability(r)) {
+    if o.reasoning.as_ref().is_some_and(|r| !valid_reasoning_capability(r)) || o.rejects.as_deref().is_some_and(|r| !valid_rejects(r)) {
         return false;
     }
     if !(1..=1_000_000).contains(&o.max_input_tokens) || !(1..=MAX_OUTPUT_TOKENS).contains(&o.max_output_tokens) || !valid_price(&o.price) {

@@ -46,6 +46,9 @@ REASONING_WIRES = (
 )
 """Where an adapter may write the effort on a vendor's wire. Data on the offering, never derived from a model name."""
 
+SAMPLING_PARAMS = ("temperature", "top_p")
+"""The sampling controls an offering may refuse (``offering["rejects"]``)."""
+
 
 def invalid_request() -> RouterError:
     return RouterError("invalid_request", 400)
@@ -200,7 +203,16 @@ _OFFERING_REQUIRED = (
     "max_output_tokens",
     "price",
 )
-_OFFERING_OPTIONAL = ("task_kind", "max_usage", "labels", "latency_ms", "reliability", "quality", "reasoning")
+_OFFERING_OPTIONAL = (
+    "task_kind",
+    "max_usage",
+    "labels",
+    "latency_ms",
+    "reliability",
+    "quality",
+    "reasoning",
+    "rejects",
+)
 
 
 def _effort(value: Any) -> str:
@@ -223,6 +235,17 @@ def _reasoning_capability(value: Any) -> Json:
             raise _fail()
     out["wire"] = obj["wire"]
     return out
+
+
+def _rejects(value: Any) -> list[str]:
+    """Sampling controls an offering refuses: ``SAMPLING_PARAMS`` names, no repeats. An empty list refuses nothing."""
+    rejects = _list(value)
+    for x in rejects:
+        if not isinstance(x, str) or x not in SAMPLING_PARAMS:
+            raise _fail()
+    if len(set(rejects)) != len(rejects):
+        raise _fail()
+    return list(rejects)
 
 
 def _offering(value: Any) -> Json:
@@ -248,6 +271,8 @@ def _offering(value: Any) -> Json:
         out["max_usage"] = _media_meters(obj["max_usage"])
     if "reasoning" in obj:
         out["reasoning"] = _reasoning_capability(obj["reasoning"])
+    if "rejects" in obj:
+        out["rejects"] = _rejects(obj["rejects"])
     if "latency_ms" in obj:
         latency = _number(obj["latency_ms"])
         if latency < 0:

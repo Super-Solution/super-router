@@ -247,6 +247,15 @@ impl ReasoningCapability {
     }
 }
 
+/// The sampling controls an offering may refuse (`Offering::rejects`).
+pub const SAMPLING_PARAMS: [&str; 2] = ["temperature", "top_p"];
+
+/// `rejects` with known names and no repeats.
+pub fn valid_rejects(rejects: &[String]) -> bool {
+    let mut seen = std::collections::BTreeSet::new();
+    rejects.iter().all(|p| SAMPLING_PARAMS.contains(&p.as_str()) && seen.insert(p.as_str()))
+}
+
 /// The wire whose adapter turns thinking on with the effort: the Anthropic adapter sends `thinking: {type: "adaptive"}`
 /// next to `output_config.effort`, and only when the request carries `reasoning`.
 pub const THINKING_WIRE: &str = "anthropic.output_config.effort";
@@ -313,6 +322,10 @@ pub struct Offering {
     pub max_output_tokens: i64,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reasoning: Option<ReasoningCapability>,
+    /// Sampling controls this model refuses ([`SAMPLING_PARAMS`]): a call that sets one is not routed here
+    /// (`parameter_rejected`). `Some(vec![])` is kept as sent and refuses nothing.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rejects: Option<Vec<String>>,
     pub price: Price,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub latency_ms: Option<f64>,
@@ -329,6 +342,17 @@ impl Offering {
 
     pub fn label_evidence(&self, label: &str) -> Option<&LabelEvidence> {
         self.label_evidence.as_ref().and_then(|e| e.get(label))
+    }
+
+    /// The first sampling control the call sets that this offering refuses (`rejects`, in its order). It applies with
+    /// or without `reasoning`: the offering data says the model refuses the control outright.
+    pub fn rejected_param(&self, sampling: Option<&Sampling>) -> Option<&str> {
+        let s = sampling?;
+        self.rejects.as_deref()?.iter().map(String::as_str).find(|p| match *p {
+            "temperature" => s.temperature.is_some(),
+            "top_p" => s.top_p.is_some(),
+            _ => false,
+        })
     }
 }
 

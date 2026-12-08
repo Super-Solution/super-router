@@ -249,6 +249,19 @@ func (r *Router) Infer(ctx context.Context, p contracts.Principal, raw []byte, k
 		return nil, err
 	}
 	if len(candidates) == 0 {
+		// An offering refused for a sampling control passed every check before it, the effort included: the control is
+		// what stands in the way, so it is named (unsupported_parameter, ahead of every unsupported_capability).
+		for _, x := range excluded {
+			if x.Reason != "parameter_rejected" {
+				continue
+			}
+			for _, o := range service.AllOfferings() {
+				if p := o.RejectedParam(in); o.ID == x.ID && p != "" {
+					return nil, &contracts.RouterError{Code: "unsupported_parameter", Status: 422, Details: map[string]any{"parameter": p},
+						Message: fmt.Sprintf("sampling parameter %q is not accepted by any eligible offering of this service", p)}
+				}
+			}
+		}
 		// An offering that accepts the effort but not with this sampling says more than one that lacks the effort: the
 		// request goes through once the named parameter is dropped.
 		for _, x := range excluded {
