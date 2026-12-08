@@ -897,6 +897,16 @@
                   ],
                   "additionalProperties": false
                 },
+                "rejects": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "temperature",
+                      "top_p"
+                    ]
+                  }
+                },
                 "price": {
                   "type": "object",
                   "properties": {

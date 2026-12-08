@@ -7,6 +7,7 @@ import {
   ProviderError,
   invocationNeeds,
   ReasoningWire,
+  type SamplingParam,
   type Principal,
   type Provider,
   type Offering,
@@ -242,6 +243,17 @@ export function thinkingSamplingConflict(
   if (s?.top_p !== undefined && s.top_p < 0.95) return "top_p";
   return undefined;
 }
+/**
+ * The first sampling control the call sets that this offering refuses (`Offering.rejects`, in its order), or
+ * undefined. Applies with or without `reasoning`: the offering data says the model refuses the control outright.
+ */
+export function rejectedParam(
+  o: Offering,
+  input: Invocation,
+): SamplingParam | undefined {
+  const s = input.sampling;
+  return o.rejects?.find((p) => s?.[p] !== undefined);
+}
 export function route(service: Service, input: Invocation) {
   const excluded: { id: string; reason: string }[] = [];
   const candidates = service.offerings
@@ -265,6 +277,7 @@ export function route(service: Service, input: Invocation) {
         !o.reasoning?.levels.includes(input.reasoning.effort)
       )
         reason = "reasoning_unsupported";
+      else if (rejectedParam(o, input)) reason = "parameter_rejected";
       else if (
         input.reasoning &&
         o.reasoning?.wire === THINKING_WIRE &&
@@ -378,6 +391,25 @@ export class Router {
       throw new RouterError("unsupported_capability", 422);
     const decision = route(service, input);
     const effort = input.reasoning?.effort;
+    // An offering refused for a sampling control passed every check before it, the effort included: the control is
+    // what stands in the way, so it is named (`unsupported_parameter`, ahead of every `unsupported_capability`).
+    const rejected = decision.candidates.length
+      ? undefined
+      : decision.excluded
+          .filter((x) => x.reason === "parameter_rejected")
+          .map((x) => {
+            const o = service.offerings.find((y) => y.id === x.id);
+            return o && rejectedParam(o, input);
+          })
+          .find((p) => p !== undefined);
+    if (rejected)
+      throw new RouterError(
+        "unsupported_parameter",
+        422,
+        false,
+        { parameter: rejected },
+        `sampling parameter "${rejected}" is not accepted by any eligible offering of this service`,
+      );
     // An offering that accepts the effort but not with this sampling says more than one that lacks the effort: the
     // request goes through once the named parameter is dropped.
     if (

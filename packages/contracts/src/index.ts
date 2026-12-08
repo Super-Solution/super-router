@@ -256,6 +256,16 @@ export const ReasoningCapability = z
       c.addIssue({ code: "custom", message: "default not in levels" });
   });
 export type ReasoningCapability = z.infer<typeof ReasoningCapability>;
+/** A sampling control an offering may refuse (`Offering.rejects`): the controls of `Sampling` a model can refuse. */
+export const SamplingParam = z.enum(["temperature", "top_p"]);
+export type SamplingParam = z.infer<typeof SamplingParam>;
+/**
+ * Sampling controls an offering refuses, with no repeats: a call that sets one is not routed there
+ * (`parameter_rejected`). Data on the offering, never derived from a model name.
+ */
+export const Rejects = z
+  .array(SamplingParam)
+  .refine((r) => new Set(r).size === r.length, "duplicate rejected parameter");
 export const Invocation = z
   .object({
     response_format: ResponseFormat.optional(),
@@ -386,6 +396,7 @@ export const Offering = z
     max_input_tokens: z.number().int().min(1).max(1000000),
     max_output_tokens: z.number().int().min(1).max(MAX_OUTPUT_TOKENS),
     reasoning: ReasoningCapability.optional(),
+    rejects: Rejects.optional(),
     price: Price,
     latency_ms: z.number().nonnegative().optional(),
     reliability: z.number().min(0).max(1).optional(),

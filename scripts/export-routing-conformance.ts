@@ -310,6 +310,52 @@ for (let n = 400; n < 480; n++) {
   push(fixed([pool[1]]), sampled("low", { temperature: 1.5, top_p: 0.5 })); // none left: 422 naming temperature
   push(fixed([pool[1]]), sampled("medium", { top_p: 0.94 })); // none left: 422 naming top_p
   push(fixed([pool[1]]), sampled("minimal", { temperature: 1 })); // a level it lacks wins over sampling
+  // `rejects`: sampling controls an offering refuses outright, with or without an effort. An offering is excluded
+  // with `parameter_rejected` (after `reasoning_unsupported`, before `reasoning_sampling_conflict`) when the call sets
+  // one of them; a control it does not list is not restricted.
+  const refusing = (
+    id: string,
+    rejects: string[],
+    r?: Record<string, unknown>,
+  ) => ({ ...offer(id, r), rejects });
+  const plain = [refusing("p1", ["temperature"]), offer("p2")];
+  push(fixed(plain), sampled(undefined, { temperature: 0.2 })); // p1 excluded, p2 serves
+  push(fixed(plain), sampled(undefined, { top_p: 0.5 })); // top_p is not in p1's list
+  push(fixed(plain), sampled(undefined, { stop: ["END"] })); // nor is stop
+  push(fixed(plain), chat()); // no sampling: nothing excluded
+  push(fixed([refusing("p3", ["top_p"])]), sampled(undefined, { top_p: 1 })); // any value: none left, 422
+  push(
+    fixed([refusing("p4", ["top_p", "temperature"]), plain[0]]),
+    sampled(undefined, { temperature: 1, top_p: 0.5 }),
+  ); // both excluded: none left, 422 naming the first listed control the call sets
+  push(fixed([refusing("p5", [])]), sampled(undefined, { temperature: 1 })); // an empty list refuses nothing
+  const thinker = (id: string, rejects: string[]) =>
+    refusing(id, rejects, {
+      levels: ["low", "high"],
+      wire: "anthropic.output_config.effort",
+    });
+  push(
+    fixed([thinker("t1", ["temperature"]), thinker("t2", []), pool[0]]),
+    sampled("high", { temperature: 0.2 }),
+  ); // t1 parameter_rejected, t2 reasoning_sampling_conflict, r1 serves
+  push(
+    fixed([thinker("t1", ["top_p"]), thinker("t2", ["temperature"])]),
+    sampled("high", { temperature: 0.2 }),
+  ); // t1 conflicts under thinking, t2 refuses temperature: none left, 422 unsupported_parameter
+  push(
+    fixed([
+      refusing("p6", ["temperature"], {
+        levels: ["low", "medium", "high"],
+        wire: "openai.reasoning.effort",
+      }),
+      pool[1],
+    ]),
+    sampled("xhigh", { temperature: 0.2 }),
+  ); // p6 lacks xhigh (reasoning_unsupported wins), r2 conflicts: none left
+  push(
+    fixed([{ ...refusing("p7", ["temperature"]), region: "eu" }]),
+    sampled(undefined, { temperature: 0.2 }),
+  ); // an earlier hard limit wins
 }
 
 const out = {

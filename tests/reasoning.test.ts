@@ -362,3 +362,90 @@ test("no offering left for thinking's sampling limits is 422 unsupported_capabil
   const [leg] = await store.balance(principal);
   assert.equal(leg!.held, "0");
 });
+
+test("rejects: an offering that refuses a sampling control is skipped, with or without an effort", async () => {
+  const strict = new SamplingMock();
+  const loose = new SamplingMock();
+  const { router } = await routerWith(
+    [
+      {
+        ...openaiOffering,
+        id: "a",
+        provider: "strict",
+        rejects: ["temperature"],
+      },
+      {
+        ...openaiOffering,
+        id: "b",
+        provider: "loose",
+        price: { ...base.price, input: "9", output: "9" },
+      },
+    ],
+    { strict, loose },
+  );
+  const call = (key: string, extra: object) =>
+    router.infer(principal, Invocation.parse({ ...demoInput, ...extra }), key);
+  await call("k1", { sampling: { temperature: 0.2 } });
+  await call("k2", {
+    reasoning: { effort: "high" },
+    sampling: { temperature: 0.2 },
+  });
+  assert.equal(loose.calls, 2);
+  // A control the offering does not list is not restricted, and the cheaper offering is chosen again.
+  await call("k3", { sampling: { top_p: 0.5 } });
+  await call("k4", {});
+  assert.equal(strict.calls, 2);
+});
+
+test("rejects: nothing left is 422 unsupported_parameter naming the control, ahead of unsupported_capability", async () => {
+  const mock = new SamplingMock();
+  const { router, store } = await routerWith(
+    [
+      {
+        ...anthropicOffering,
+        id: "a",
+        provider: "m",
+        rejects: ["top_p", "temperature"],
+      },
+      { ...anthropicOffering, id: "b", provider: "m" },
+    ],
+    { m: mock },
+  );
+  const refused = async (key: string, extra: object) => {
+    try {
+      await router.infer(
+        principal,
+        Invocation.parse({ ...demoInput, ...extra }),
+        key,
+      );
+    } catch (e) {
+      return e as RouterError;
+    }
+    assert.fail("served");
+  };
+  // a refuses both controls (top_p is listed first, so it is named), b conflicts with thinking: the refused
+  // control wins over the thinking conflict.
+  const e = await refused("k1", {
+    reasoning: { effort: "high" },
+    sampling: { temperature: 1, top_p: 0.5 },
+  });
+  assert.equal(e.code, "unsupported_parameter");
+  assert.equal(e.status, 422);
+  assert.deepEqual(e.details, { parameter: "top_p" });
+  assert.match(e.explanation ?? "", /"top_p"/);
+  assert.equal(mock.calls, 0);
+  // top_p 0.96 is allowed under thinking: a refuses it outright, b serves.
+  const ok = await router.infer(
+    principal,
+    Invocation.parse({
+      ...demoInput,
+      reasoning: { effort: "low" },
+      sampling: { top_p: 0.96 },
+    }),
+    "k2",
+  );
+  assert.equal(ok.execution_status, "succeeded");
+  assert.equal(mock.calls, 1);
+  const [leg] = await store.balance(principal);
+  assert.equal(leg!.held, "0");
+});

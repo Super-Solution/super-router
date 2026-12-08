@@ -106,6 +106,22 @@ service("offering reasoning every wire", (s) => {
     reasoning: { levels: ["low"], wire },
   }));
 });
+service("offering rejects temperature", (s) => {
+  o(s).rejects = ["temperature"];
+});
+service("offering rejects both sampling controls", (s) => {
+  o(s).rejects = ["top_p", "temperature"];
+});
+service("offering rejects nothing", (s) => {
+  o(s).rejects = [];
+});
+service("offering rejects beside reasoning", (s) => {
+  o(s).reasoning = {
+    levels: ["low", "high"],
+    wire: "anthropic.output_config.effort",
+  };
+  o(s).rejects = ["temperature", "top_p"];
+});
 const serviceMutations: Record<string, (s: Json) => unknown> = {
   "unknown top-level key": (s: Json) => (s.extra = 1),
   "missing id": (s: Json) => delete s.id,
@@ -206,6 +222,15 @@ const serviceMutations: Record<string, (s: Json) => unknown> = {
   "reasoning null": (s: Json) => (o(s).reasoning = null),
   "reasoning levels not an array": (s: Json) =>
     (o(s).reasoning = { levels: "low", wire: "openai.reasoning.effort" }),
+  "rejects duplicate": (s: Json) =>
+    (o(s).rejects = ["temperature", "temperature"]),
+  "rejects unknown parameter": (s: Json) => (o(s).rejects = ["top_k"]),
+  "rejects a control that is not sampling": (s: Json) =>
+    (o(s).rejects = ["stop"]),
+  "rejects uppercase": (s: Json) => (o(s).rejects = ["TEMPERATURE"]),
+  "rejects as string": (s: Json) => (o(s).rejects = "temperature"),
+  "rejects null": (s: Json) => (o(s).rejects = null),
+  "rejects not strings": (s: Json) => (o(s).rejects = [1]),
 };
 for (const [name, edit] of Object.entries(serviceMutations))
   service(name, edit);
