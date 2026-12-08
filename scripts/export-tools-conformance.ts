@@ -4,7 +4,7 @@
 // - `invocation`: parsing untrusted JSON that carries tools, tool calls, tool results or image parts. Valid inputs
 //   carry the parsed value and the canonical JSON that feeds the idempotency digest; invalid ones carry the error.
 // - `openai` / `anthropic`: for each provider, `requests` pins the exact upstream request body built from a parsed
-//   invocation, and `streams` pins the provider events produced from a recorded upstream stream (and the error code
+//   invocation (sent to the shared `offering`, or to the case's own `offering` when it carries one), and `streams` pins the provider events produced from a recorded upstream stream (and the error code
 //   when the stream must be refused).
 //
 // Every port runs these cases unchanged. Regenerate with `npx tsx scripts/export-tools-conformance.ts`.
@@ -612,6 +612,7 @@ const capture = async (
   },
   input: Json,
   frames: unknown[] | null,
+  on: Offering = offering,
 ) => {
   let body: Body | undefined;
   const transport = (async (_url: string, init: RequestInit) => {
@@ -629,7 +630,7 @@ const capture = async (
   try {
     for await (const e of make(transport).invoke(
       Invocation.parse(input),
-      offering,
+      on,
       new AbortController().signal,
     ))
       events.push(e);
@@ -653,6 +654,25 @@ const inv = (input: Json, edit?: (v: Json) => void) => {
 const onlyFor: Record<string, string[]> = {
   "sampling stop sequences": ["anthropic"],
   "reasoning effort": ["openai"],
+};
+/**
+ * Cases sent to an offering of their own, written into the case as `offering`: a reasoning effort is routed by the
+ * offering's `reasoning` data, and each adapter writes only the wire it serves.
+ */
+const withReasoning = (wire: string): Offering =>
+  ({
+    ...offering,
+    reasoning: { levels: ["low", "medium", "high"], wire },
+  }) as Offering;
+const caseOfferings: Record<string, Record<string, Offering>> = {
+  "reasoning as offering data": {
+    openai: withReasoning("openai.reasoning.effort"),
+    anthropic: withReasoning("anthropic.output_config.effort"),
+  },
+  "reasoning with structured output and caching": {
+    openai: withReasoning("openai.reasoning.effort"),
+    anthropic: withReasoning("anthropic.output_config.effort"),
+  },
 };
 const requestInputs: Record<string, Json> = {
   "plain text": inv({
@@ -729,6 +749,28 @@ const requestInputs: Record<string, Json> = {
   "reasoning effort": inv({ messages: [user] }, (v) => {
     v.reasoning_effort = "medium";
   }),
+  "reasoning as offering data": inv({ messages: [user] }, (v) => {
+    v.reasoning = { effort: "high" };
+  }),
+  "reasoning with structured output and caching": inv(
+    { messages: [user] },
+    (v) => {
+      v.reasoning = { effort: "low" };
+      v.cache = { mode: "auto" };
+      v.response_format = {
+        type: "json_schema",
+        json_schema: {
+          name: "flag",
+          schema: {
+            type: "object",
+            properties: { ok: { type: "boolean" } },
+            required: ["ok"],
+            additionalProperties: false,
+          },
+        },
+      };
+    },
+  ),
   "structured output": inv({ messages: [user] }, (v) => {
     v.response_format = {
       type: "json_schema",
@@ -1235,8 +1277,15 @@ for (const [name, make] of Object.entries(providers)) {
   const requests: Json[] = [];
   for (const [caseName, input] of Object.entries(requestInputs)) {
     if (onlyFor[caseName] && !onlyFor[caseName].includes(name)) continue;
-    const r = await capture(make, input, []);
-    requests.push({ name: caseName, invocation: input, body: r.body });
+    const on = caseOfferings[caseName]?.[name];
+    const r = await capture(make, input, [], on);
+    if (!r.body) throw new Error(`${name} sent nothing for ${caseName}`);
+    requests.push({
+      name: caseName,
+      ...(on ? { offering: on } : {}),
+      invocation: input,
+      body: r.body,
+    });
   }
   const streams: Json[] = [];
   for (const [caseName, c] of Object.entries(streamCases)) {

@@ -6,6 +6,7 @@ import {
   RouterError,
   ProviderError,
   invocationNeeds,
+  ReasoningWire,
   type Principal,
   type Provider,
   type Offering,
@@ -237,6 +238,11 @@ export function route(service: Service, input: Invocation) {
         reason = "label_mismatch";
       else if (input.limits.max_output_tokens > o.max_output_tokens)
         reason = "output_limit";
+      else if (
+        input.reasoning &&
+        !o.reasoning?.levels.includes(input.reasoning.effort)
+      )
+        reason = "reasoning_unsupported";
       if (!reason && input.input.task) {
         const key = kindMeter[input.input.task.kind];
         const units = input.limits.max_usage?.[key];
@@ -343,6 +349,18 @@ export class Router {
     if (input.limits.max_output_tokens > service.max_output_tokens)
       throw new RouterError("unsupported_capability", 422);
     const decision = route(service, input);
+    const effort = input.reasoning?.effort;
+    if (
+      !decision.candidates.length &&
+      decision.excluded.some((x) => x.reason === "reasoning_unsupported")
+    )
+      throw new RouterError(
+        "unsupported_capability",
+        422,
+        false,
+        undefined,
+        `reasoning effort "${effort}" is not supported by any eligible offering of this service`,
+      );
     if (!decision.candidates.length)
       throw new RouterError("no_eligible_offering", 422);
     if (decision.candidates.some((c) => !this.providerFor(c.offering.provider)))
@@ -363,6 +381,22 @@ export class Router {
     });
     if (!candidates.length)
       throw new RouterError("unsupported_capability", 422);
+    if (effort) {
+      const unserved = candidates.find(
+        (c) =>
+          !this.providerFor(c.offering.provider)!.reasoningWires?.includes(
+            c.offering.reasoning!.wire,
+          ),
+      );
+      if (unserved)
+        throw new RouterError(
+          "unsupported_capability",
+          422,
+          false,
+          undefined,
+          `reasoning wire "${unserved.offering.reasoning!.wire}" of offering ${unserved.offering.id} is not served by provider ${unserved.offering.provider}`,
+        );
+    }
     const maxInput = Math.max(
       ...candidates.map((c) => c.offering.max_input_tokens),
     );
@@ -690,6 +724,8 @@ export class Router {
 }
 export class MockProvider implements Provider {
   calls = 0;
+  /** The mock stands in for any adapter, so it accepts every wire and ignores the effort. */
+  readonly reasoningWires = ReasoningWire.options;
   constructor(
     private behavior: "success" | "reject" | "unknown" | "partial" = "success",
     private delay = 0,

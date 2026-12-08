@@ -647,6 +647,25 @@
               "high"
             ]
           },
+          "reasoning": {
+            "type": "object",
+            "properties": {
+              "effort": {
+                "type": "string",
+                "enum": [
+                  "minimal",
+                  "low",
+                  "medium",
+                  "high",
+                  "xhigh"
+                ]
+              }
+            },
+            "required": [
+              "effort"
+            ],
+            "additionalProperties": false
+          },
           "tags": {
             "type": "object",
             "propertyNames": {
@@ -834,6 +853,49 @@
                   "type": "integer",
                   "minimum": 1,
                   "maximum": 131072
+                },
+                "reasoning": {
+                  "type": "object",
+                  "properties": {
+                    "levels": {
+                      "minItems": 1,
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "minimal",
+                          "low",
+                          "medium",
+                          "high",
+                          "xhigh"
+                        ]
+                      }
+                    },
+                    "default": {
+                      "type": "string",
+                      "enum": [
+                        "minimal",
+                        "low",
+                        "medium",
+                        "high",
+                        "xhigh"
+                      ]
+                    },
+                    "wire": {
+                      "type": "string",
+                      "enum": [
+                        "openai.reasoning.effort",
+                        "anthropic.output_config.effort",
+                        "openai_chat.reasoning_effort",
+                        "gemini.thinking_level"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "levels",
+                    "wire"
+                  ],
+                  "additionalProperties": false
                 },
                 "price": {
                   "type": "object",

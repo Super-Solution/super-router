@@ -7,8 +7,10 @@ import {
 } from "@supersolutions/super-router-core";
 import {
   Invocation,
+  ReasoningLevel,
   RouterError,
   type Principal,
+  type Service,
 } from "@supersolutions/super-router-contracts";
 import type { ControlPlane } from "@supersolutions/super-router-storage-postgres";
 
@@ -184,6 +186,21 @@ async function infer(
       },
     },
   );
+}
+/**
+ * The reasoning levels a caller can ask a service for: the levels every enabled offering accepts (the intersection,
+ * in effort order). Omitted when the service has no enabled offering, when any enabled offering has no reasoning
+ * capability, or when the intersection is empty, because then some effort would be refused by part of the pool.
+ */
+function serviceReasoning(s: Service): {
+  reasoning?: { levels: ReasoningLevel[] };
+} {
+  const enabled = s.offerings.filter((o) => o.enabled);
+  if (!enabled.length || enabled.some((o) => !o.reasoning)) return {};
+  const levels = ReasoningLevel.options.filter((e) =>
+    enabled.every((o) => o.reasoning!.levels.includes(e)),
+  );
+  return levels.length ? { reasoning: { levels } } : {};
 }
 function toError(e: unknown): RouterError {
   if (e instanceof RouterError) return e;
@@ -417,6 +434,7 @@ export function createRouterHandler(
             version: s.version,
             tier: s.tier,
             max_output_tokens: s.max_output_tokens,
+            ...serviceReasoning(s),
             price: s.price,
           })),
           next_cursor: null,
@@ -519,6 +537,9 @@ export function createRouterHandler(
       return json(error.status, {
         error: {
           code: error.code,
+          ...(error.explanation === undefined
+            ? {}
+            : { message: error.explanation }),
           retryable: error.retryable,
           request_id: error.request_id ?? requestId,
           ...(error.details ? { details: error.details } : {}),
