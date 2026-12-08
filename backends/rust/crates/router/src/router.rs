@@ -368,6 +368,10 @@ impl Router {
         }
         let (candidates, mut excluded) = route_at(&service, &input, (self.clock)())?;
         if candidates.is_empty() {
+            if let Some(r) = input.reasoning.as_ref().filter(|_| excluded.iter().any(|x| x.reason == "reasoning_unsupported")) {
+                let message = format!("reasoning effort \"{}\" is not supported by any eligible offering of this service", r.effort);
+                return Err(fail("unsupported_capability", 422).with_message(message).into());
+            }
             return Err(fail("no_eligible_offering", 422).into());
         }
         let mut providers = Vec::with_capacity(candidates.len());
@@ -382,6 +386,20 @@ impl Router {
                 capable.push(c);
             } else {
                 excluded.push(Excluded { id: c.offering.id.clone(), reason: "capability_unsupported".into() });
+            }
+        }
+        // A wire the provider cannot write is a configuration error: refused even when that offering is cooling.
+        if input.reasoning.is_some() {
+            for c in &capable {
+                let wire = c.offering.reasoning.as_ref().map_or("", |r| r.wire.as_str());
+                let served = self.providers.get(&c.offering.provider).is_some_and(|p| p.reasoning_wires().contains(&wire));
+                if !served {
+                    let message = format!(
+                        "reasoning wire \"{wire}\" of offering {} is not served by provider {}",
+                        c.offering.id, c.offering.provider
+                    );
+                    return Err(fail("unsupported_capability", 422).with_message(message).into());
+                }
             }
         }
         let candidates = self.without_cooling(capable, &mut excluded);

@@ -221,6 +221,39 @@ pub struct DowngradePolicy {
     pub offerings: Vec<Offering>,
 }
 
+/// The levels of [`Reasoning::effort`], from least to most. Wider than [`Invocation::reasoning_effort`] (`low`, `medium`
+/// or `high`), which stays as it was.
+pub const REASONING_LEVELS: [&str; 5] = ["minimal", "low", "medium", "high", "xhigh"];
+
+/// Where an adapter may write the effort on a vendor's wire.
+pub const REASONING_WIRES: [&str; 4] =
+    ["openai.reasoning.effort", "anthropic.output_config.effort", "openai_chat.reasoning_effort", "gemini.thinking_level"];
+
+/// Which reasoning efforts an offering accepts, the upstream default when none is sent, and where the adapter writes
+/// the effort. It is data on the offering, never derived from a model name.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ReasoningCapability {
+    pub levels: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub default: Option<String>,
+    pub wire: String,
+}
+
+impl ReasoningCapability {
+    /// Whether the capability lists an effort.
+    pub fn accepts(&self, effort: &str) -> bool {
+        self.levels.iter().any(|l| l == effort)
+    }
+}
+
+/// Asks for a reasoning effort, routed to the offerings whose [`ReasoningCapability`] lists it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Reasoning {
+    pub effort: String,
+}
+
 /// One concrete model route a service can use.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -246,6 +279,8 @@ pub struct Offering {
     pub source: String,
     pub max_input_tokens: i64,
     pub max_output_tokens: i64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reasoning: Option<ReasoningCapability>,
     pub price: Price,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub latency_ms: Option<f64>,
@@ -442,9 +477,13 @@ pub struct Invocation {
     /// `None` when absent, so a request without it keeps its exact canonical form and digest.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sampling: Option<Sampling>,
-    /// `low`, `medium` or `high`.
+    /// `low`, `medium` or `high`: a provider capability. Exclusive with `reasoning`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reasoning_effort: Option<String>,
+    /// An effort from [`REASONING_LEVELS`], routed by offering data (`Offering::reasoning`). `None` when absent, so a
+    /// request without it keeps its exact canonical form and digest.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reasoning: Option<Reasoning>,
     /// Attribution labels: one to sixteen name/value pairs, never interpreted by the router.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub tags: Option<BTreeMap<String, String>>,
@@ -575,6 +614,13 @@ pub trait Provider: Send + Sync {
     /// refused before anything is reserved.
     fn capabilities(&self) -> ProviderCapabilities {
         ProviderCapabilities::default()
+    }
+
+    /// The reasoning wires this provider writes (`Offering::reasoning`'s `wire`). A request with `reasoning` routed to
+    /// an offering whose wire is not listed is refused with 422 `unsupported_capability` before anything is reserved.
+    /// The default serves none.
+    fn reasoning_wires(&self) -> &'static [&'static str] {
+        &[]
     }
 }
 

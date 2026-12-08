@@ -56,6 +56,15 @@ backends/rust
   candidate is cooling; off by default (`conformance/health.v1.json`, Rust and Go only). `ProviderCapabilities::structured_output` says
   whether a provider writes a `response_format` schema; a provider that ends an answer by content policy emits
   completion `filtered` and the result's `finish_reason` is `content_filter`. The health book is Rust and Go only.
+- **Reasoning effort is offering data.** `Invocation::reasoning` (`{effort}`, one of `REASONING_LEVELS`: `minimal` to
+  `xhigh`) routes only to offerings whose `Offering::reasoning` (`{levels, default?, wire}`) lists the effort; the
+  others are excluded as `reasoning_unsupported`, and none left is `422 unsupported_capability` with an `error.message`
+  naming the effort. `Provider::reasoning_wires` says which `wire` an adapter writes (OpenAI `reasoning.effort`;
+  Anthropic adaptive thinking plus `output_config.effort`, in the same `output_config` as structured output's `format`);
+  a candidate whose wire its provider does not write is refused with 422 before anything is reserved. The Gemini
+  provider writes no wire yet. `reasoning` and the older top-level `reasoning_effort` (a provider capability) are
+  exclusive. `GET /v1/services` lists the levels every enabled offering shares. Same data as the other backends
+  (`conformance/contracts`, `routing`, `dataplane` and `tools`).
 - **Exposure.** `ADDR` defaults to `127.0.0.1:3410`, and the binary has no TLS and no limit on how long a client may
   take to send its request head: a connection that sends half a header stays open. The Go port closes it after 10 s,
   the TypeScript server (Node's default) after about 90 s. To serve anything beyond localhost, put a reverse proxy

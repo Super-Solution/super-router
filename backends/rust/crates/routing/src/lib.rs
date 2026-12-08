@@ -101,6 +101,11 @@ fn exclusion(service: &Service, input: &Invocation, o: &Offering, now_ms: i64) -
     if input.limits.max_output_tokens > o.max_output_tokens {
         return Some("output_limit");
     }
+    if let Some(r) = &input.reasoning {
+        if !o.reasoning.as_ref().is_some_and(|c| c.accepts(&r.effort)) {
+            return Some("reasoning_unsupported");
+        }
+    }
     if input.response_format.is_some() && !o.has_capability("structured_output") {
         return Some("structured_output_unsupported");
     }

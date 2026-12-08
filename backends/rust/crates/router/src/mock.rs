@@ -4,7 +4,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 
 use super_router_contracts::{
-    Invocation, Meters, Offering, Provider, ProviderCapabilities, ProviderError, ProviderEvent, ProviderStream, ToolChoice,
+    Invocation, Meters, Offering, Provider, ProviderCapabilities, ProviderError, ProviderEvent, ProviderStream, ToolChoice, REASONING_WIRES,
 };
 use uuid::Uuid;
 
@@ -36,6 +36,11 @@ impl MockProvider {
 }
 
 impl Provider for MockProvider {
+    /// The mock stands in for any adapter, so it accepts every wire and ignores the effort.
+    fn reasoning_wires(&self) -> &'static [&'static str] {
+        &REASONING_WIRES
+    }
+
     fn invoke(&self, input: &Invocation, _offering: &Offering) -> ProviderStream {
         self.calls.fetch_add(1, Ordering::SeqCst);
         let (behavior, delay) = (self.behavior.clone(), self.delay);

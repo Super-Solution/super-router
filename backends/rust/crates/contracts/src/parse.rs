@@ -10,8 +10,8 @@ use super_router_pricing::{valid_atoms, valid_id, valid_unit_name, Price};
 use crate::datetime::valid_datetime;
 use crate::tools::json_depth;
 use crate::types::{
-    is_media, kind_meter, safe_non_neg, Invocation, MeterLimits, Offering, RouterError, Sampling, Service, MAX_OUTPUT_TOKENS, MAX_SAFE,
-    MAX_TIMEOUT_MS,
+    is_media, kind_meter, safe_non_neg, Invocation, MeterLimits, Offering, ReasoningCapability, RouterError, Sampling, Service,
+    MAX_OUTPUT_TOKENS, MAX_SAFE, MAX_TIMEOUT_MS, REASONING_LEVELS, REASONING_WIRES,
 };
 
 /// The error every `parse_*` function returns for input the reference would reject.
@@ -81,6 +81,7 @@ const SERVICE_OBJECTS: &[&str] = &[
     "offerings.[].quality_metadata",
     "offerings.[].label_evidence",
     "offerings.[].label_evidence.*",
+    "offerings.[].reasoning",
     "downgrade_policy",
     "downgrade_policy.offerings.[]",
     "downgrade_policy.offerings.[].price",
@@ -89,9 +90,19 @@ const SERVICE_OBJECTS: &[&str] = &[
     "downgrade_policy.offerings.[].quality_metadata",
     "downgrade_policy.offerings.[].label_evidence",
     "downgrade_policy.offerings.[].label_evidence.*",
+    "downgrade_policy.offerings.[].reasoning",
 ];
-const INVOCATION_OBJECTS: &[&str] =
-    &["input", "input.task", "limits", "limits.max_charge", "sampling", "cache", "response_format", "response_format.json_schema"];
+const INVOCATION_OBJECTS: &[&str] = &[
+    "input",
+    "input.task",
+    "limits",
+    "limits.max_charge",
+    "sampling",
+    "cache",
+    "response_format",
+    "response_format.json_schema",
+    "reasoning",
+];
 
 fn objects_where_expected(tree: &Value, paths: &[&str]) -> bool {
     fn walk(v: &Value, rest: &[&str]) -> bool {
@@ -128,6 +139,14 @@ fn valid_meter_limits(m: &MeterLimits) -> bool {
     m.iter().all(|(k, n)| (is_media(k) || valid_unit_name(k)) && safe_non_neg(*n))
 }
 
+fn valid_reasoning_capability(r: &ReasoningCapability) -> bool {
+    let mut seen = BTreeSet::new();
+    !r.levels.is_empty()
+        && REASONING_WIRES.contains(&r.wire.as_str())
+        && r.levels.iter().all(|l| REASONING_LEVELS.contains(&l.as_str()) && seen.insert(l.as_str()))
+        && r.default.as_deref().is_none_or(|d| seen.contains(d))
+}
+
 fn valid_offering(o: &Offering) -> bool {
     if ![&o.id, &o.provider, &o.model, &o.upstream_model, &o.region].into_iter().all(|s| valid_id(s)) {
         return false;
@@ -157,6 +176,9 @@ fn valid_offering(o: &Offering) -> bool {
         }
     }
     if o.source != "platform" && o.source != "byok" {
+        return false;
+    }
+    if o.reasoning.as_ref().is_some_and(|r| !valid_reasoning_capability(r)) {
         return false;
     }
     if !(1..=1_000_000).contains(&o.max_input_tokens) || !(1..=MAX_OUTPUT_TOKENS).contains(&o.max_output_tokens) || !valid_price(&o.price) {
@@ -274,6 +296,8 @@ fn valid_invocation(i: &Invocation) -> bool {
         || i.reasoning_effort.as_deref().is_some_and(|e| !matches!(e, "low" | "medium" | "high"))
         || i.tags.as_ref().is_some_and(|t| !valid_tags(t))
         || i.cache.as_ref().is_some_and(|c| !matches!(c.mode.as_str(), "auto" | "none"))
+        // `reasoning` (offering data) and `reasoning_effort` (a provider capability) are two ways to ask: one at a time.
+        || i.reasoning.as_ref().is_some_and(|r| !REASONING_LEVELS.contains(&r.effort.as_str()) || i.reasoning_effort.is_some())
     {
         return false;
     }

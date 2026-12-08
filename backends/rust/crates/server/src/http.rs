@@ -15,7 +15,8 @@ use super_router_router::{InferError, StoreError};
 pub(crate) struct ApiError {
     pub error: RouterError,
     pub request_id: Option<String>,
-    pub internal: Option<String>,
+    /// Boxed to keep the error small.
+    pub internal: Option<Box<str>>,
 }
 
 impl ApiError {
@@ -35,7 +36,9 @@ impl From<StoreError> for ApiError {
     fn from(e: StoreError) -> Self {
         match e {
             StoreError::Router(error) => error.into(),
-            StoreError::Internal(text) => Self { error: RouterError::new("internal_error", 500), request_id: None, internal: Some(text) },
+            StoreError::Internal(text) => {
+                Self { error: RouterError::new("internal_error", 500), request_id: None, internal: Some(text.into_boxed_str()) }
+            }
         }
     }
 }
@@ -46,13 +49,16 @@ impl From<InferError> for ApiError {
     }
 }
 
-/// `{"error":{"code","retryable","request_id"?,"details"?}}` with the error's status.
+/// `{"error":{"code","message"?,"retryable","request_id"?,"details"?}}` with the error's status.
 pub(crate) fn error_response(e: &ApiError) -> Response {
     if e.error.status >= 500 {
         tracing::error!(code = %e.error.code, request_id = e.request_id.as_deref().unwrap_or(""), error = e.internal.as_deref().unwrap_or(""), "request failed");
     }
     let mut body = Map::new();
     body.insert("code".into(), Value::String(e.error.code.clone()));
+    if let Some(message) = &e.error.message {
+        body.insert("message".into(), Value::String(message.to_string()));
+    }
     body.insert("retryable".into(), Value::Bool(e.error.retryable));
     if let Some(id) = e.request_id.as_deref().filter(|id| !id.is_empty()) {
         body.insert("request_id".into(), Value::String(id.to_string()));

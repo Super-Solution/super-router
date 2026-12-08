@@ -161,7 +161,9 @@ pub async fn run_tool_cases_in(file: &str, section: &str, make: &dyn Fn(&str) ->
         let name = c["name"].as_str().unwrap_or_default();
         let empty: Arc<dyn Fn() -> Response + Send + Sync> =
             Arc::new(|| Response::builder().header("content-type", "text/event-stream").body(Body::empty()).unwrap());
-        let (_, _, body) = invoke(make, &offering, &c["invocation"], empty).await;
+        // A case may carry its own offering (a reasoning effort needs the offering's wire).
+        let own: Option<Offering> = c.get("offering").map(|o| serde_json::from_value(o.clone()).expect("offering"));
+        let (_, _, body) = invoke(make, own.as_ref().unwrap_or(&offering), &c["invocation"], empty).await;
         let have = body.and_then(|b| serde_json::from_slice::<Value>(&b).ok()).map(normalise);
         if have.as_ref() != Some(&normalise(c["body"].clone())) {
             failures.push(format!("request {name}:\n have {have:?}\n want {}", c["body"]));

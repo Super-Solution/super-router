@@ -8728,6 +8728,180 @@
     }
    },
    {
+    "name": "reasoning as offering data",
+    "offering": {
+     "id": "a",
+     "provider": "ok",
+     "model": "mock-model",
+     "upstream_model": "upstream-model",
+     "region": "test",
+     "labels": [],
+     "enabled": true,
+     "source": "byok",
+     "max_input_tokens": 1024,
+     "max_output_tokens": 128,
+     "price": {
+      "asset": "USD",
+      "input": "1",
+      "cached": "1",
+      "cache_write": "1",
+      "output": "1",
+      "per": 1
+     },
+     "reasoning": {
+      "levels": [
+       "low",
+       "medium",
+       "high"
+      ],
+      "wire": "openai.reasoning.effort"
+     }
+    },
+    "invocation": {
+     "service": "chat",
+     "customer_id": "c1",
+     "payer_mode": "developer",
+     "input": {
+      "messages": [
+       {
+        "role": "user",
+        "content": "Find it"
+       }
+      ]
+     },
+     "limits": {
+      "max_output_tokens": 32,
+      "timeout_ms": 30000
+     },
+     "reasoning": {
+      "effort": "high"
+     },
+     "stream": false
+    },
+    "body": {
+     "model": "upstream-model",
+     "input": [
+      {
+       "role": "user",
+       "content": "Find it"
+      }
+     ],
+     "reasoning": {
+      "effort": "high"
+     },
+     "max_output_tokens": 32,
+     "store": false,
+     "stream": true
+    }
+   },
+   {
+    "name": "reasoning with structured output and caching",
+    "offering": {
+     "id": "a",
+     "provider": "ok",
+     "model": "mock-model",
+     "upstream_model": "upstream-model",
+     "region": "test",
+     "labels": [],
+     "enabled": true,
+     "source": "byok",
+     "max_input_tokens": 1024,
+     "max_output_tokens": 128,
+     "price": {
+      "asset": "USD",
+      "input": "1",
+      "cached": "1",
+      "cache_write": "1",
+      "output": "1",
+      "per": 1
+     },
+     "reasoning": {
+      "levels": [
+       "low",
+       "medium",
+       "high"
+      ],
+      "wire": "openai.reasoning.effort"
+     }
+    },
+    "invocation": {
+     "response_format": {
+      "type": "json_schema",
+      "json_schema": {
+       "name": "flag",
+       "schema": {
+        "type": "object",
+        "properties": {
+         "ok": {
+          "type": "boolean"
+         }
+        },
+        "required": [
+         "ok"
+        ],
+        "additionalProperties": false
+       }
+      }
+     },
+     "service": "chat",
+     "customer_id": "c1",
+     "payer_mode": "developer",
+     "input": {
+      "messages": [
+       {
+        "role": "user",
+        "content": "Find it"
+       }
+      ]
+     },
+     "limits": {
+      "max_output_tokens": 32,
+      "timeout_ms": 30000
+     },
+     "reasoning": {
+      "effort": "low"
+     },
+     "cache": {
+      "mode": "auto"
+     },
+     "stream": false
+    },
+    "body": {
+     "model": "upstream-model",
+     "input": [
+      {
+       "role": "user",
+       "content": "Find it"
+      }
+     ],
+     "reasoning": {
+      "effort": "low"
+     },
+     "text": {
+      "format": {
+       "type": "json_schema",
+       "name": "flag",
+       "schema": {
+        "type": "object",
+        "properties": {
+         "ok": {
+          "type": "boolean"
+         }
+        },
+        "required": [
+         "ok"
+        ],
+        "additionalProperties": false
+       },
+       "strict": true
+      }
+     },
+     "max_output_tokens": 32,
+     "store": false,
+     "stream": true
+    }
+   },
+   {
     "name": "structured output",
     "invocation": {
      "response_format": {
@@ -11344,6 +11518,183 @@
       "END",
       "\n\n"
      ],
+     "stream": true
+    }
+   },
+   {
+    "name": "reasoning as offering data",
+    "offering": {
+     "id": "a",
+     "provider": "ok",
+     "model": "mock-model",
+     "upstream_model": "upstream-model",
+     "region": "test",
+     "labels": [],
+     "enabled": true,
+     "source": "byok",
+     "max_input_tokens": 1024,
+     "max_output_tokens": 128,
+     "price": {
+      "asset": "USD",
+      "input": "1",
+      "cached": "1",
+      "cache_write": "1",
+      "output": "1",
+      "per": 1
+     },
+     "reasoning": {
+      "levels": [
+       "low",
+       "medium",
+       "high"
+      ],
+      "wire": "anthropic.output_config.effort"
+     }
+    },
+    "invocation": {
+     "service": "chat",
+     "customer_id": "c1",
+     "payer_mode": "developer",
+     "input": {
+      "messages": [
+       {
+        "role": "user",
+        "content": "Find it"
+       }
+      ]
+     },
+     "limits": {
+      "max_output_tokens": 32,
+      "timeout_ms": 30000
+     },
+     "reasoning": {
+      "effort": "high"
+     },
+     "stream": false
+    },
+    "body": {
+     "model": "upstream-model",
+     "max_tokens": 32,
+     "messages": [
+      {
+       "role": "user",
+       "content": "Find it"
+      }
+     ],
+     "thinking": {
+      "type": "adaptive"
+     },
+     "output_config": {
+      "effort": "high"
+     },
+     "stream": true
+    }
+   },
+   {
+    "name": "reasoning with structured output and caching",
+    "offering": {
+     "id": "a",
+     "provider": "ok",
+     "model": "mock-model",
+     "upstream_model": "upstream-model",
+     "region": "test",
+     "labels": [],
+     "enabled": true,
+     "source": "byok",
+     "max_input_tokens": 1024,
+     "max_output_tokens": 128,
+     "price": {
+      "asset": "USD",
+      "input": "1",
+      "cached": "1",
+      "cache_write": "1",
+      "output": "1",
+      "per": 1
+     },
+     "reasoning": {
+      "levels": [
+       "low",
+       "medium",
+       "high"
+      ],
+      "wire": "anthropic.output_config.effort"
+     }
+    },
+    "invocation": {
+     "response_format": {
+      "type": "json_schema",
+      "json_schema": {
+       "name": "flag",
+       "schema": {
+        "type": "object",
+        "properties": {
+         "ok": {
+          "type": "boolean"
+         }
+        },
+        "required": [
+         "ok"
+        ],
+        "additionalProperties": false
+       }
+      }
+     },
+     "service": "chat",
+     "customer_id": "c1",
+     "payer_mode": "developer",
+     "input": {
+      "messages": [
+       {
+        "role": "user",
+        "content": "Find it"
+       }
+      ]
+     },
+     "limits": {
+      "max_output_tokens": 32,
+      "timeout_ms": 30000
+     },
+     "reasoning": {
+      "effort": "low"
+     },
+     "cache": {
+      "mode": "auto"
+     },
+     "stream": false
+    },
+    "body": {
+     "model": "upstream-model",
+     "max_tokens": 32,
+     "messages": [
+      {
+       "role": "user",
+       "content": "Find it"
+      }
+     ],
+     "cache_control": {
+      "type": "ephemeral"
+     },
+     "thinking": {
+      "type": "adaptive"
+     },
+     "output_config": {
+      "format": {
+       "type": "json_schema",
+       "schema": {
+        "type": "object",
+        "properties": {
+         "ok": {
+          "type": "boolean"
+         }
+        },
+        "required": [
+         "ok"
+        ],
+        "additionalProperties": false
+       }
+      },
+      "effort": "low"
+     },
      "stream": true
     }
    },

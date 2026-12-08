@@ -247,9 +247,13 @@ struct Body<'a> {
     messages: &'a [tools::Turn],
 }
 
+/// The reasoning wire this adapter writes: adaptive thinking plus the Messages API's `output_config.effort`.
+const WIRE: &str = "anthropic.output_config.effort";
+
 impl Provider for Anthropic {
     fn capabilities(&self) -> ProviderCapabilities {
-        // The Messages API call here has no seed and no reasoning effort: a request that asks for them is refused before reserving.
+        // The Messages API call here has no seed and no top-level `reasoning_effort`: a request that asks for them is
+        // refused before reserving. An effort reaches it as `reasoning.effort` on an offering whose wire it serves.
         ProviderCapabilities {
             tools: true,
             images: true,
@@ -261,9 +265,15 @@ impl Provider for Anthropic {
         }
     }
 
+    /// The only reasoning wire this adapter writes; which levels a model accepts is data on the offering.
+    fn reasoning_wires(&self) -> &'static [&'static str] {
+        &[WIRE]
+    }
+
     fn invoke(&self, input: &Invocation, offering: &Offering) -> ProviderStream {
         let this = self.clone();
         let is_task = input.input.task.is_some();
+        let unserved_wire = input.reasoning.is_some() && offering.reasoning.as_ref().is_none_or(|r| r.wire != WIRE);
         let system: Vec<&str> = input.input.messages.iter().filter(|m| m.role == "system").map(|m| m.content.as_str()).collect();
         let system = system.join("\n");
         let turns = tools::messages(&input.input.messages);
@@ -280,10 +290,20 @@ impl Provider for Anthropic {
                 fields.insert("stop_sequences".into(), json!(stop));
             }
         }
+        // `output_config` carries both structured output and the reasoning effort, so the two share one object.
+        let mut output_config = Map::new();
         if let Some(format) = &input.response_format {
             // The Messages API has no place for the format's name, description or strict flag (a schema is always
             // enforced): only the schema is sent. A refusal or an output cut by `max_tokens` need not match it.
-            fields.insert("output_config".into(), json!({"format": {"type": "json_schema", "schema": format.json_schema.schema}}));
+            output_config.insert("format".into(), json!({"type": "json_schema", "schema": format.json_schema.schema}));
+        }
+        if let Some(r) = &input.reasoning {
+            // Adaptive thinking with the effort in `output_config`; `budget_tokens` is never sent.
+            fields.insert("thinking".into(), json!({"type": "adaptive"}));
+            output_config.insert("effort".into(), json!(r.effort));
+        }
+        if !output_config.is_empty() {
+            fields.insert("output_config".into(), Value::Object(output_config));
         }
         // Automatic prompt caching (5 minutes, written at 1.25 times the input price): only when asked for. Absent and `none`
         // send nothing, so nothing is cached and no write is billed. The Anthropic API only: Amazon Bedrock refuses it.
@@ -296,6 +316,9 @@ impl Provider for Anthropic {
         Box::pin(try_stream! {
             if is_task {
                 Err(perr(true, false, "unsupported_task"))?;
+            }
+            if unserved_wire {
+                Err(perr(true, false, "unsupported_capability"))?;
             }
             let key = (this.key)();
             if key.is_empty() {
