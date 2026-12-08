@@ -4,6 +4,7 @@ package openai_test
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -201,5 +202,34 @@ func TestARetryAfterOnARefusalIsCarriedInMilliseconds(t *testing.T) {
 		if pe.RetryAfterMs != c.want {
 			t.Errorf("%d %q: RetryAfterMs %d, want %d", c.status, c.header, pe.RetryAfterMs, c.want)
 		}
+	}
+}
+
+func TestReasoningEffortIsWrittenOnlyWhenAsked(t *testing.T) {
+	var bodies []map[string]any
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var b map[string]any
+		_ = json.NewDecoder(r.Body).Decode(&b)
+		bodies = append(bodies, b)
+		w.WriteHeader(400)
+	}))
+	defer srv.Close()
+	p := openai.New(func() string { return "k" }, openai.WithBaseURL(srv.URL))
+	offering := contracts.Offering{UpstreamModel: "gpt-test", Reasoning: &contracts.ReasoningCapability{Levels: []string{"high"}, Wire: "openai.reasoning.effort"}}
+	in := invocation()
+	in.Reasoning = &contracts.Reasoning{Effort: "high"}
+	noop := func(contracts.ProviderEvent) error { return nil }
+	_ = p.Invoke(context.Background(), in, offering, noop)
+	_ = p.Invoke(context.Background(), invocation(), offering, noop)
+	if len(bodies) != 2 || !reflect.DeepEqual(bodies[0]["reasoning"], map[string]any{"effort": "high"}) {
+		t.Fatalf("%v", bodies)
+	}
+	if _, ok := bodies[1]["reasoning"]; ok {
+		t.Fatalf("reasoning sent without being asked: %v", bodies[1])
+	}
+	offering.Reasoning.Wire = "anthropic.output_config.effort"
+	err := p.Invoke(context.Background(), in, offering, noop)
+	if d, _, c := code(err); !d || c != "unsupported_capability" || len(bodies) != 2 {
+		t.Fatalf("%v", err)
 	}
 }

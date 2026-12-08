@@ -367,7 +367,7 @@ func validOffering(o *Offering) bool {
 	if o.MaxInputTokens < 1 || o.MaxInputTokens > 1_000_000 || o.MaxOutputTokens < 1 || o.MaxOutputTokens > MaxOutputTokens {
 		return false
 	}
-	if !validPrice(o.Price) {
+	if !validPrice(o.Price) || !validReasoningCapability(o.Reasoning) {
 		return false
 	}
 	if o.LatencyMs != nil && !(*o.LatencyMs >= 0) {
@@ -588,10 +588,31 @@ func validInvocation(in *Invocation) bool {
 	if c := l.MaxCharge; c != nil && (!validID(c.Asset) || !atomsRe.MatchString(c.Atoms) || c.Scale != 9) {
 		return false
 	}
+	// Reasoning (offering data) and ReasoningEffort (a provider capability) are two ways to ask: one at a time.
+	if r := in.Reasoning; r != nil && (!contains(ReasoningLevels, r.Effort) || in.ReasoningEffort != nil) {
+		return false
+	}
 	return true
 }
 
 var tagKeyRe = regexp.MustCompile(`^[A-Za-z0-9_.:-]{1,64}$`)
+
+func validReasoningCapability(r *ReasoningCapability) bool {
+	if r == nil {
+		return true
+	}
+	if len(r.Levels) == 0 || !contains(ReasoningWires, r.Wire) {
+		return false
+	}
+	seen := map[string]bool{}
+	for _, l := range r.Levels {
+		if !contains(ReasoningLevels, l) || seen[l] {
+			return false
+		}
+		seen[l] = true
+	}
+	return r.Default == nil || seen[*r.Default]
+}
 
 func validContent(s string) bool { n := length(s); return n >= 1 && n <= 32000 }
 

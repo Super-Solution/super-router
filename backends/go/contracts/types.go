@@ -174,6 +174,45 @@ func (m *MeterLimits) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
+// ReasoningLevels lists the levels of Invocation.Reasoning.Effort in order, from least to most. Wider than
+// ReasoningEffort (low, medium or high), which stays as it was.
+var ReasoningLevels = []string{"minimal", "low", "medium", "high", "xhigh"}
+
+// ReasoningWires lists where an adapter may write the effort on a vendor's wire.
+var ReasoningWires = []string{
+	"openai.reasoning.effort",
+	"anthropic.output_config.effort",
+	"openai_chat.reasoning_effort",
+	"gemini.thinking_level",
+}
+
+// ReasoningCapability says which reasoning efforts an offering accepts, the upstream default when none is
+// sent, and where the adapter writes the effort. It is data on the offering, never derived from a model name.
+type ReasoningCapability struct {
+	Levels  []string `json:"levels"`
+	Default *string  `json:"default,omitempty"`
+	Wire    string   `json:"wire"`
+}
+
+// Accepts reports whether the capability lists an effort.
+func (r *ReasoningCapability) Accepts(effort string) bool {
+	return r != nil && contains(r.Levels, effort)
+}
+
+func contains(list []string, s string) bool {
+	for _, x := range list {
+		if x == s {
+			return true
+		}
+	}
+	return false
+}
+
+// Reasoning asks for a reasoning effort.
+type Reasoning struct {
+	Effort string `json:"effort"`
+}
+
 // Offering is one concrete model route a service can use.
 type Offering struct {
 	Capabilities    *[]string                 `json:"capabilities,omitempty"`
@@ -191,6 +230,7 @@ type Offering struct {
 	Source          string                    `json:"source"`
 	MaxInputTokens  int64                     `json:"max_input_tokens"`
 	MaxOutputTokens int64                     `json:"max_output_tokens"`
+	Reasoning       *ReasoningCapability      `json:"reasoning,omitempty"`
 	Price           pricing.Price             `json:"price"`
 	LatencyMs       *float64                  `json:"latency_ms,omitempty"`
 	Reliability     *float64                  `json:"reliability,omitempty"`
@@ -349,6 +389,8 @@ type Invocation struct {
 	Input           Input             `json:"input"`
 	Limits          Limits            `json:"limits"`
 	Stream          bool              `json:"stream"`
+	// Reasoning asks for an effort routed by offering data; exclusive with ReasoningEffort.
+	Reasoning *Reasoning `json:"reasoning,omitempty"`
 }
 
 // Input is what an invocation asks for: chat messages (optionally with tools), or a bounded task. Tools and
@@ -437,8 +479,24 @@ type ProviderEvent struct {
 // Provider runs one invocation against an upstream model, reporting events through emit as they arrive.
 // It returns nil after the "done" event, or a *ProviderError (or any error, treated as an unknown outcome).
 // Implementations must stop when ctx is cancelled and must return promptly if emit returns an error.
+//
+// A provider that writes reasoning efforts also implements ReasoningProvider.
 type Provider interface {
 	Invoke(ctx context.Context, in Invocation, offering Offering, emit func(ProviderEvent) error) error
+}
+
+// ReasoningProvider is a Provider that writes a reasoning effort on some wires (Offering.Reasoning.Wire). A request
+// with reasoning routed to an offering whose wire the provider does not serve is refused with 422
+// unsupported_capability. A Provider that does not implement it serves no wire.
+type ReasoningProvider interface {
+	Provider
+	ReasoningWires() []string
+}
+
+// Serves reports whether a provider writes a reasoning wire.
+func Serves(p Provider, wire string) bool {
+	rp, ok := p.(ReasoningProvider)
+	return ok && contains(rp.ReasoningWires(), wire)
 }
 
 // StreamEvent is one server-sent event of a streaming inference.

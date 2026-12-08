@@ -159,6 +159,8 @@ func RouteAt(service Service, in Invocation, nowMs int64) ([]Candidate, []Exclud
 		case reason != "":
 		case in.Limits.MaxOutputTokens > o.MaxOutputTokens:
 			reason = "output_limit"
+		case in.Reasoning != nil && !o.Reasoning.Accepts(in.Reasoning.Effort):
+			reason = "reasoning_unsupported"
 		case in.ResponseFormat != nil && !o.HasCapability("structured_output"):
 			reason = "structured_output_unsupported"
 		}

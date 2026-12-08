@@ -14,6 +14,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
+	"fmt"
 	"math/big"
 	"sort"
 	"sync"
@@ -248,6 +249,12 @@ func (r *Router) Infer(ctx context.Context, p contracts.Principal, raw []byte, k
 		return nil, err
 	}
 	if len(candidates) == 0 {
+		for _, x := range excluded {
+			if x.Reason == "reasoning_unsupported" {
+				return nil, &contracts.RouterError{Code: "unsupported_capability", Status: 422,
+					Message: fmt.Sprintf("reasoning effort %q is not supported by any eligible offering of this service", in.Reasoning.Effort)}
+			}
+		}
 		return nil, fail("no_eligible_offering", 422)
 	}
 	for _, c := range candidates {
@@ -263,6 +270,13 @@ func (r *Router) Infer(ctx context.Context, p contracts.Principal, raw []byte, k
 			capable = append(capable, c)
 		} else {
 			excluded = append(excluded, routing.Excluded{ID: c.Offering.ID, Reason: "capability_unsupported"})
+		}
+	}
+	// A wire the provider cannot write is a configuration error: refused even when that offering is cooling.
+	for _, c := range capable {
+		if in.Reasoning != nil && !contracts.Serves(r.providers[c.Offering.Provider], c.Offering.Reasoning.Wire) {
+			return nil, &contracts.RouterError{Code: "unsupported_capability", Status: 422,
+				Message: fmt.Sprintf("reasoning wire %q of offering %s is not served by provider %s", c.Offering.Reasoning.Wire, c.Offering.ID, c.Offering.Provider)}
 		}
 	}
 	candidates = r.withoutCooling(capable, &excluded)

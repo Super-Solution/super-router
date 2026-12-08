@@ -163,11 +163,16 @@ func (h *handler) route(w http.ResponseWriter, r *http.Request, requestID *strin
 			Version         int64  `json:"version"`
 			Tier            string `json:"tier,omitempty"`
 			MaxOutputTokens int64  `json:"max_output_tokens"`
+			Reasoning       any    `json:"reasoning,omitempty"`
 			Price           any    `json:"price"`
 		}
 		data := make([]entry, 0, len(services))
 		for _, s := range services {
-			data = append(data, entry{s.ID, s.Version, s.Tier, s.MaxOutputTokens, s.Price})
+			var reasoning any
+			if levels := serviceReasoning(s); levels != nil {
+				reasoning = map[string][]string{"levels": levels}
+			}
+			data = append(data, entry{s.ID, s.Version, s.Tier, s.MaxOutputTokens, reasoning, s.Price})
 		}
 		writeJSON(w, http.StatusOK, map[string]any{"data": data, "next_cursor": nil})
 		return nil
@@ -468,6 +473,34 @@ func readBodyUpTo(w http.ResponseWriter, r *http.Request, limit int64) ([]byte, 
 	return raw, nil
 }
 
+// serviceReasoning returns the reasoning levels every enabled offering accepts, in effort order, or nil when the
+// service has no enabled offering, an enabled offering has no reasoning capability, or no level is shared.
+func serviceReasoning(s contracts.Service) []string {
+	var enabled []contracts.Offering
+	for _, o := range s.Offerings {
+		if o.Enabled {
+			if o.Reasoning == nil {
+				return nil
+			}
+			enabled = append(enabled, o)
+		}
+	}
+	if len(enabled) == 0 {
+		return nil
+	}
+	var levels []string
+	for _, e := range contracts.ReasoningLevels {
+		all := true
+		for _, o := range enabled {
+			all = all && o.Reasoning.Accepts(e)
+		}
+		if all {
+			levels = append(levels, e)
+		}
+	}
+	return levels
+}
+
 func errorOf(err error) *contracts.RouterError {
 	var re *contracts.RouterError
 	if errors.As(err, &re) {
@@ -487,6 +520,9 @@ func (h *handler) fail(w http.ResponseWriter, err error, requestID string) {
 		h.log.Error("request failed", "code", re.Code, "request_id", requestID, "error", err)
 	}
 	body := map[string]any{"code": re.Code, "retryable": retryable}
+	if re.Message != "" {
+		body["message"] = re.Message
+	}
 	if requestID != "" {
 		body["request_id"] = requestID
 	}

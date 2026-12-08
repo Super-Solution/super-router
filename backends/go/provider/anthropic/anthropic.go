@@ -34,6 +34,12 @@ func (p *Provider) Capabilities() contracts.ProviderCapabilities {
 	return contracts.ProviderCapabilities{Tools: true, Images: true, Temperature: true, TopP: true, Stop: true, StructuredOutput: true}
 }
 
+// wire is the only reasoning wire this adapter writes; which levels a model accepts is data on the offering.
+const wire = "anthropic.output_config.effort"
+
+// ReasoningWires implements contracts.ReasoningProvider.
+func (p *Provider) ReasoningWires() []string { return []string{wire} }
+
 // Option configures New.
 type Option func(*Provider)
 
@@ -85,6 +91,9 @@ func (p *Provider) Invoke(ctx context.Context, in contracts.Invocation, offering
 	if in.Input.Task != nil {
 		return perr(true, false, "unsupported_task")
 	}
+	if in.Reasoning != nil && (offering.Reasoning == nil || offering.Reasoning.Wire != wire) {
+		return perr(true, false, "unsupported_capability")
+	}
 	key := p.key()
 	if key == "" {
 		return perr(true, false, "credentials_missing")
@@ -116,10 +125,20 @@ func (p *Provider) Invoke(ctx context.Context, in contracts.Invocation, offering
 			fields["stop_sequences"] = sm.Stop
 		}
 	}
+	// output_config carries both structured output and the reasoning effort, so the two share one object.
+	outputConfig := map[string]any{}
 	if rf := in.ResponseFormat; rf != nil {
 		// The Messages API has no place for the format's name, description or strict flag (a schema is always enforced):
 		// only the schema is sent. A refusal or an output cut by max_tokens need not match it.
-		fields["output_config"] = map[string]any{"format": map[string]any{"type": "json_schema", "schema": rf.JSONSchema.Schema}}
+		outputConfig["format"] = map[string]any{"type": "json_schema", "schema": rf.JSONSchema.Schema}
+	}
+	if in.Reasoning != nil {
+		// Adaptive thinking with the effort in output_config; budget_tokens is never sent.
+		fields["thinking"] = map[string]string{"type": "adaptive"}
+		outputConfig["effort"] = in.Reasoning.Effort
+	}
+	if len(outputConfig) > 0 {
+		fields["output_config"] = outputConfig
 	}
 	// Automatic prompt caching (5 minutes, written at 1.25 times the input price): only when asked for. Absent and "none"
 	// send nothing, so nothing is cached and no write is billed. The Anthropic API only: Amazon Bedrock refuses it.

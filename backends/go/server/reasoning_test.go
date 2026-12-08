@@ -1,0 +1,155 @@
+// SPDX-License-Identifier: Apache-2.0
+
+package server_test
+
+import (
+	"context"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"reflect"
+	"strings"
+	"testing"
+
+	"github.com/Super-Solution/super-router/backends/go/contracts"
+	"github.com/Super-Solution/super-router/backends/go/provider/openai"
+	"github.com/Super-Solution/super-router/backends/go/router"
+	"github.com/Super-Solution/super-router/backends/go/server"
+	"github.com/Super-Solution/super-router/backends/go/store/memory"
+)
+
+func reasoningFixture(t *testing.T, edit func(*contracts.Service), providers map[string]contracts.Provider) *fixture {
+	t.Helper()
+	raw, err := os.ReadFile(filepath.Join("..", "..", "..", "conformance", "dataplane.v1.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var data struct {
+		Services map[string]json.RawMessage `json:"services"`
+	}
+	if err := json.Unmarshal(raw, &data); err != nil {
+		t.Fatal(err)
+	}
+	service, err := contracts.ParseService(data.Services["chat"])
+	if err != nil {
+		t.Fatal(err)
+	}
+	edit(&service)
+	store := memory.New(nil)
+	ctx := context.Background()
+	if _, err := store.Publish(ctx, owner, service, "", nil); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.Grant(ctx, owner, "customer_sale", "credit:demo", "100000", "g1", nil); err != nil {
+		t.Fatal(err)
+	}
+	mock := router.NewMockProvider("success")
+	if providers == nil {
+		providers = map[string]contracts.Provider{"ok": mock}
+	}
+	rt, err := router.New(store, providers, digestKey)
+	if err != nil {
+		t.Fatal(err)
+	}
+	handler, err := server.Handler(server.Options{Router: rt, Store: store, Auth: server.StaticKeys([]server.Key{{Secret: "owner-key", Principal: owner}})})
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv := httptest.NewServer(handler)
+	t.Cleanup(srv.Close)
+	return &fixture{srv, store, mock}
+}
+
+func capability(wire string, levels ...string) *contracts.ReasoningCapability {
+	return &contracts.ReasoningCapability{Levels: levels, Wire: wire}
+}
+
+func TestReasoningEffortNotAcceptedIs422WithMessage(t *testing.T) {
+	f := reasoningFixture(t, func(s *contracts.Service) {
+		s.Offerings[0].Reasoning = capability("openai.reasoning.effort", "low", "medium", "high")
+	}, nil)
+	res := f.do(t, "POST", "/v1/inferences", "owner-key", "k1", strings.Replace(body, "%s", `,"reasoning":{"effort":"xhigh"}`, 1))
+	if res.StatusCode != 422 {
+		t.Fatalf("status %d", res.StatusCode)
+	}
+	e := decode(t, res)["error"].(map[string]any)
+	if e["code"] != "unsupported_capability" || !strings.Contains(e["message"].(string), `"xhigh"`) {
+		t.Fatalf("%v", e)
+	}
+	ok := f.do(t, "POST", "/v1/inferences", "owner-key", "k2", strings.Replace(body, "%s", `,"reasoning":{"effort":"high"}`, 1))
+	if ok.StatusCode != 200 {
+		t.Fatalf("status %d", ok.StatusCode)
+	}
+	unknown := f.do(t, "POST", "/v1/inferences", "owner-key", "k3", strings.Replace(body, "%s", `,"reasoning":{"effort":"max"}`, 1))
+	if unknown.StatusCode != 400 || errorCode(t, unknown) != "invalid_request" {
+		t.Fatalf("status %d", unknown.StatusCode)
+	}
+	if f.mock.Calls() != 1 {
+		t.Fatalf("provider called %d times", f.mock.Calls())
+	}
+}
+
+func TestReasoningWireNotServedIs422BeforeAnyCall(t *testing.T) {
+	calls := 0
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { calls++ }))
+	t.Cleanup(upstream.Close)
+	p := openai.New(func() string { return "k" }, openai.WithBaseURL(upstream.URL))
+	f := reasoningFixture(t, func(s *contracts.Service) {
+		s.Offerings[0].Reasoning = capability("anthropic.output_config.effort", "high")
+	}, map[string]contracts.Provider{"ok": p})
+	res := f.do(t, "POST", "/v1/inferences", "owner-key", "k1", strings.Replace(body, "%s", `,"reasoning":{"effort":"high"}`, 1))
+	if res.StatusCode != 422 || errorCode(t, res) != "unsupported_capability" {
+		t.Fatalf("status %d", res.StatusCode)
+	}
+	if calls != 0 {
+		t.Fatalf("upstream called %d times", calls)
+	}
+	balance := decode(t, f.do(t, "GET", "/v1/admin/balance", "owner-key", "", ""))
+	if row := balance["data"].([]any)[0].(map[string]any); row["held"] != "0" {
+		t.Fatalf("%v", balance)
+	}
+}
+
+func TestServicesListSharedReasoningLevels(t *testing.T) {
+	list := func(edit func(*contracts.Service)) map[string]any {
+		f := reasoningFixture(t, edit, nil)
+		out := decode(t, f.do(t, "GET", "/v1/services", "owner-key", "", ""))
+		return out["data"].([]any)[0].(map[string]any)
+	}
+	two := func(s *contracts.Service, second *contracts.ReasoningCapability) {
+		b := s.Offerings[0]
+		b.ID = "b"
+		b.Reasoning = second
+		s.Offerings[0].Reasoning = capability("openai.reasoning.effort", "low", "medium", "high")
+		s.Offerings = append(s.Offerings, b)
+	}
+	got := list(func(s *contracts.Service) {
+		two(s, capability("anthropic.output_config.effort", "xhigh", "high", "medium"))
+		off := s.Offerings[0]
+		off.ID = "c"
+		off.Enabled = false
+		off.Reasoning = nil
+		s.Offerings = append(s.Offerings, off)
+	})
+	if want := map[string]any{"levels": []any{"medium", "high"}}; !reflect.DeepEqual(got["reasoning"], want) {
+		t.Fatalf("%v", got["reasoning"])
+	}
+	if got := list(func(s *contracts.Service) { two(s, nil) }); got["reasoning"] != nil {
+		t.Fatalf("%v", got["reasoning"])
+	}
+}
+
+func TestReasoningAndReasoningEffortAreExclusive(t *testing.T) {
+	f := reasoningFixture(t, func(s *contracts.Service) {
+		s.Offerings[0].Reasoning = capability("openai.reasoning.effort", "low", "medium", "high")
+	}, nil)
+	both := f.do(t, "POST", "/v1/inferences", "owner-key", "k1", strings.Replace(body, "%s", `,"reasoning":{"effort":"high"},"reasoning_effort":"high"`, 1))
+	if both.StatusCode != 400 || errorCode(t, both) != "invalid_request" {
+		t.Fatalf("status %d", both.StatusCode)
+	}
+	if f.mock.Calls() != 0 {
+		t.Fatalf("provider called %d times", f.mock.Calls())
+	}
+}
