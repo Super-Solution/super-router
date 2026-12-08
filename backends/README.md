@@ -28,7 +28,7 @@ storage). Payments and the control plane (members, keys, plans, subscriptions) e
 | Providers | OpenAI Responses, Anthropic Messages | OpenAI, Anthropic, Gemini | OpenAI, Anthropic | OpenAI, Anthropic, Gemini |
 | Tool calling and image input | yes | yes | not yet (refused before reserving) | yes |
 | Structured output (`response_format`) | yes (OpenAI, Anthropic) | yes (all three) | yes (OpenAI, Anthropic) | yes (all three) |
-| Reasoning effort as offering data (`reasoning.effort`, `Offering.reasoning`) | yes (OpenAI, Anthropic) | yes (OpenAI, Anthropic; Gemini writes no wire yet) | yes (OpenAI, Anthropic) | yes (OpenAI, Anthropic; Gemini writes no wire yet) |
+| Reasoning effort as offering data (`reasoning.effort`, `Offering.reasoning`) | yes (OpenAI, Anthropic) | yes (OpenAI, Anthropic, Gemini `thinkingLevel`) | yes (OpenAI, Anthropic) | yes (OpenAI, Anthropic, Gemini `thinkingLevel`) |
 | `RateCard`, `RateSchedule`, `RateTiers` | not yet | yes | not yet | yes |
 | Failure classification (`FailureClass`) of a provider's refusal | yes (OpenAI, Anthropic) | yes (all three) | yes (OpenAI, Anthropic) | yes (all three) |
 | `Retry-After` read from a refusal | yes | yes | yes | yes |

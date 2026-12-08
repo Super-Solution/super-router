@@ -9,6 +9,42 @@ starting a new round, and add to it instead of repeating work.
 required. Hosted CI is not used. Last full run, 2026-11-07: TypeScript 140 tests, Go `-race` all packages, Python 249 tests
 (also on 3.10), ruff, mypy and gofmt clean.
 
+## 2026-12-08: Gemini thinking level and thinking's sampling limits
+
+Closes two gaps the entry below left open. All four backends, same conformance data.
+
+- **Gemini `gemini.thinking_level`.** Only Rust and Go have a Gemini provider (TypeScript and Python have none, so
+  nothing to do there). Both now serve the wire: the effort goes into `generationConfig.thinkingConfig.thinkingLevel`
+  unchanged (no per-model mapping; the levels a model accepts are the offering's `reasoning.levels`), never with
+  `thinkingBudget` (Google: sending both is a 400), merged into the same `generationConfig` as `maxOutputTokens`,
+  structured output's `responseMimeType`/`responseJsonSchema` and the sampling fields. An effort on an offering with
+  another wire (or none) is a definitive `unsupported_capability` before any call. Checked against
+  <https://ai.google.dev/gemini-api/docs/thinking> (now served from aistudio.google.com; its generateContent REST
+  example is `"generationConfig": {"thinkingConfig": {"thinkingLevel": "low"}}`, values lowercase) and
+  <https://ai.google.dev/api/generate-content> (`GenerationConfig.thinkingConfig`, `ThinkingConfig.thinkingLevel`,
+  enum `MINIMAL` to `XHIGH`). `provider-gemini.v1.json` +2 request cases with their own offering
+  (`scripts/export-gemini-conformance.mjs`).
+- **Anthropic sampling under thinking.** <https://platform.claude.com/docs/en/build-with-claude/thinking> ("Limits and
+  feature compatibility", "Sampling parameters"): while thinking is on, `temperature` and `top_k` are incompatible
+  with it and `top_p` is allowed only from 0.95 to 1 (the adaptive-thinking and effort pages add nothing to this;
+  newer models refuse any non-default sampling regardless of thinking, and API version `2026-10-21` refuses all three
+  on every model; the adapters send `2023-06-01`). The Anthropic adapter turns adaptive thinking on only with
+  `reasoning`, so routing now excludes, only when the request has `reasoning`, an offering whose wire is
+  `anthropic.output_config.effort` when the request sends `sampling.temperature` (any value) or `sampling.top_p` below
+  0.95: `reasoning_sampling_conflict`, right after `reasoning_unsupported`. Keyed on the wire, never a model name, so
+  an offering on another wire still serves the request. Nothing left with any such exclusion is 422
+  `unsupported_capability` (the contract has no `unsupported_parameter`) whose `message` names the parameter and the
+  effort (`temperature` first when both are sent); it takes precedence over the `reasoning_unsupported` message. The
+  contract has no `top_k`. `routing.v1.json` +12 hand-written cases (the Rust copy takes them before its extras).
+- **Still not covered.** The per-model rule (newer Claude models refuse non-default sampling even without thinking)
+  stays the upstream's 400: it depends on the model, which the router does not read. Replaying an Anthropic tool-use
+  turn with thinking on may need the earlier thinking blocks, which the router does not keep. Nothing was run against
+  a live upstream.
+- **Gate (Windows host, local PostgreSQL 18 on 25433, database tests required).** TypeScript: typecheck, format, 215
+  tests, none skipped. Go: gofmt, vet, all 11 packages with tests (420 tests and subtests), without `-race`. Python:
+  ruff, ruff format, mypy, 565 tests (800 subtests) with `PYTHONUTF8=1` and a selector event loop. Rust: `cargo fmt
+  --check`, clippy with `-D warnings`, 268 tests.
+
 ## 2026-12-08: reasoning effort as offering data
 
 The SuperChat kit moved model knowledge out of its adapters; which reasoning levels a model accepts, its default and
@@ -34,9 +70,8 @@ Python, Rust) implement it from the same conformance data.
   is a configuration error); the adapter itself also refuses it as a definitive `unsupported_capability` without
   calling upstream. OpenAI Responses gets `reasoning: {effort}`; Anthropic Messages gets `thinking: {type: "adaptive"}`
   plus `output_config.effort`, in the same `output_config` object as structured output's `format`, alongside the
-  automatic-caching `cache_control` (`budget_tokens` is never sent). The mock providers serve every wire. No Gemini or
-  Chat Completions wire is written yet (the Rust and Go Gemini providers serve none), so those wires are refused with
-  422.
+  automatic-caching `cache_control` (`budget_tokens` is never sent). The mock providers serve every wire. No Chat
+  Completions wire is written yet, so that wire is refused with 422 (the Gemini wire followed in the entry above).
 - **HTTP.** Error bodies carry `message` when the server has an explanation (only this 422 so far), next to the
   existing `details`. `GET /v1/services` lists `reasoning.levels`: the intersection across enabled offerings in effort
   order, omitted when any enabled offering lacks the capability, no offering is enabled, or the intersection is empty.
@@ -46,8 +81,7 @@ Python, Rust) implement it from the same conformance data.
   efforts, 6 hand-written); `dataplane.v1.json` +2 scenarios; `tools.v1.json` +2 request bodies per provider (a
   request case may now carry its own `offering`, which the Go and Rust runners honour). The Rust copies take the new
   cases right after the reference's, before the Rust-only extras.
-- **Not covered.** Anthropic restricts `temperature` and `top_p` while thinking is on; the router does not check this,
-  so the upstream refuses it with a 400 (a refused request, not retried). Replaying an Anthropic tool-use turn with
+- **Not covered.** (Anthropic's sampling limits under thinking: covered in the entry above.) Replaying an Anthropic tool-use turn with
   thinking on may need the earlier thinking blocks, which the router does not keep. Nothing here was run against a
   live upstream.
 - **Gate (Windows host, local PostgreSQL 18 on 25432 because Docker did not start).** TypeScript: typecheck, format,

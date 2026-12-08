@@ -61,8 +61,10 @@ backends/rust
   others are excluded as `reasoning_unsupported`, and none left is `422 unsupported_capability` with an `error.message`
   naming the effort. `Provider::reasoning_wires` says which `wire` an adapter writes (OpenAI `reasoning.effort`;
   Anthropic adaptive thinking plus `output_config.effort`, in the same `output_config` as structured output's `format`);
-  a candidate whose wire its provider does not write is refused with 422 before anything is reserved. The Gemini
-  provider writes no wire yet. `reasoning` and the older top-level `reasoning_effort` (a provider capability) are
+  Gemini `generationConfig.thinkingConfig.thinkingLevel`, merged with the rest of `generationConfig`); a candidate
+  whose wire its provider does not write is refused with 422 before anything is reserved. On the Anthropic wire,
+  thinking's sampling limits exclude an offering when the request sends `temperature` or a `top_p` below 0.95
+  (`reasoning_sampling_conflict`; none left is 422 naming the parameter). `reasoning` and the older top-level `reasoning_effort` (a provider capability) are
   exclusive. `GET /v1/services` lists the levels every enabled offering shares. Same data as the other backends
   (`conformance/contracts`, `routing`, `dataplane` and `tools`).
 - **Exposure.** `ADDR` defaults to `127.0.0.1:3410`, and the binary has no TLS and no limit on how long a client may
