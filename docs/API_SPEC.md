@@ -92,7 +92,9 @@ Invocation 可帶選填 `"reasoning": {"effort": "minimal" | "low" | "medium" | 
 
 Routing：帶 `reasoning` 時，沒有 `reasoning` capability 或 `levels` 不含該 effort 的 offering 以 `reasoning_unsupported` 排除（順序在 `output_limit` 之後、`meter_limit` 與 `budget_exceeded` 之前；Rust、Go 的 `structured_output_unsupported` 排在它之後）。沒有候選且有任一 offering 因 `reasoning_unsupported` 被排除時回 422 `unsupported_capability`，`message` 寫出被拒的 effort；不做最近等級的對應。
 
-Anthropic 開啟 thinking 時限制 sampling：`temperature` 不可送（任何值），`top_p` 只能在 0.95 到 1 之間（`top_k` 也不可送，本契約沒有 `top_k`）。Anthropic adapter 只在帶 `reasoning` 時送 thinking，所以這個檢查只在帶 `reasoning` 時生效：`wire` 為 `anthropic.output_config.effort` 的 offering，若請求帶 `sampling.temperature` 或小於 0.95 的 `sampling.top_p`，以 `reasoning_sampling_conflict` 排除（緊接在 `reasoning_unsupported` 之後），其他 wire 的 offering 照常可以服務這個請求。依 wire 判斷，不看模型名稱。沒有候選且有任一 offering 因 `reasoning_sampling_conflict` 被排除時回 422 `unsupported_capability`（本規格沒有 `unsupported_parameter`），`message` 寫出參數與 effort，例如 `sampling parameter "temperature" is not supported with reasoning effort "high" by any eligible offering of this service`，或 `sampling parameter "top_p" below 0.95 ...`；兩者都有時寫 `temperature`。這個 message 優先於 `reasoning_unsupported` 的 message。較新的 Claude 模型不論是否開啟 thinking 都拒絕非預設的 sampling，這屬於個別模型的限制，仍由上游以 400 拒絕。依據：<https://platform.claude.com/docs/en/build-with-claude/thinking>（Limits and feature compatibility，Sampling parameters）。
+Anthropic 開啟 thinking 時限制 sampling：`temperature` 不可送（任何值），`top_p` 只能在 0.95 到 1 之間（`top_k` 也不可送，本契約沒有 `top_k`）。Anthropic adapter 只在帶 `reasoning` 時送 thinking，所以這個檢查只在帶 `reasoning` 時生效：`wire` 為 `anthropic.output_config.effort` 的 offering，若請求帶 `sampling.temperature` 或小於 0.95 的 `sampling.top_p`，以 `reasoning_sampling_conflict` 排除（在 `reasoning_unsupported` 與 `parameter_rejected` 之後），其他 wire 的 offering 照常可以服務這個請求。依 wire 判斷，不看模型名稱。沒有候選且有任一 offering 因 `reasoning_sampling_conflict` 被排除時回 422 `unsupported_capability`（這是只在 thinking 開啟時才有的限制，所以歸在 capability），`message` 寫出參數與 effort，例如 `sampling parameter "temperature" is not supported with reasoning effort "high" by any eligible offering of this service`，或 `sampling parameter "top_p" below 0.95 ...`；兩者都有時寫 `temperature`。這個 message 優先於 `reasoning_unsupported` 的 message。較新的 Claude 模型不論是否開啟 thinking 都拒絕非預設的 sampling，這屬於個別模型的限制，由 offering 的 `rejects` 資料表達（見下段）；沒有寫 `rejects` 的 offering 仍由上游以 400 拒絕。依據：<https://platform.claude.com/docs/en/build-with-claude/thinking>（Limits and feature compatibility，Sampling parameters）。
+
+Offering 可帶選填 `rejects`：該模型一律拒絕的 sampling 控制項，取值 `temperature`、`top_p`（本契約可承載、且模型可能拒絕的 sampling 控制項），不重複，空陣列表示不拒絕任何項目；未知值、重複、`null` 或非陣列回 400 `invalid_request`。這是 offering 上的資料，不由模型名稱推斷，與 Super Router Cloud 的 `rejects` 同名同義。請求設定了 offering `rejects` 中的任一控制項（不論值為何、不論是否帶 `reasoning`）時，該 offering 以 `parameter_rejected` 排除，順序在 `reasoning_unsupported` 之後、`reasoning_sampling_conflict` 之前（Rust、Go 的 `structured_output_unsupported` 排在它們之後）。沒有候選且有任一 offering 因 `parameter_rejected` 被排除時回 422 `unsupported_parameter`，`details` 為 `{"parameter": "<名稱>"}`（依排除順序第一個這樣的 offering，取它 `rejects` 中依序第一個被請求設定的控制項），`message` 例如 `sampling parameter "temperature" is not accepted by any eligible offering of this service`。`unsupported_parameter` 優先於所有 `unsupported_capability`（`reasoning_sampling_conflict`、`reasoning_unsupported`）：被拒的 offering 已通過前面所有檢查（包含 effort），擋住請求的是這個控制項。路由器不會刪掉或改寫該控制項。`GET /v1/services` 不列出 `rejects`。
 
 通過 provider capability 篩選（`capability_unsupported`）的候選中，若有任一個所屬 provider adapter 不服務該 offering 的 `wire`，也在預留前回 422 `unsupported_capability`（這是設定錯誤，Rust、Go 即使該 offering 正在健康冷卻中也照樣拒絕）。
 
@@ -224,12 +226,12 @@ Publish 需驗證同租戶 references、能力、價格 asset、有限預算與�
 | 404 | resource_not_found | 跨租戶物件亦回 404，避免枚舉 |
 | 402 | insufficient_balance、budget_exceeded | 不發送上游；不自動換帳戶 |
 | 409 | idempotency_conflict、state_conflict | 查詢既有資源 |
-| 422 | unsupported_capability、no_eligible_offering | 修改能力／政策，不盲目重試 |
+| 422 | unsupported_capability、unsupported_parameter、no_eligible_offering | 修改能力／政策或拿掉被拒的參數，不盲目重試 |
 | 429 | window_limit_reached | 訂閱的時段或每週額度用完；`details.resets_at` 是重置時間，`retryable` 說明等到重置是否有用；相同邏輯請求保持 key |
 | 502 | upstream_failed | 是否可重試由確定執行狀態決定 |
 | 503 | provider_unavailable、execution_unknown | `provider_unavailable`：沒有可用的供應轉接器；`execution_unknown`：結果不確定；兩者都保持 key，回應附 request ID 時先查 request 狀態，可能仍 pending |
 
-`message` 只在伺服器有可讀說明時出現（目前為 `unsupported_capability` 的推理強度拒絕）；`details` 只在有結構化事實時出現（目前為 `window_limit_reached`）。固定政策無候選回 422；暫時全部供應不可用回 503。Unknown 結果須附已有 request ID，不能因 HTTP 5xx 就認定未執行。
+`message` 只在伺服器有可讀說明時出現（目前為 `unsupported_capability` 的推理強度與 thinking sampling 拒絕，以及 `unsupported_parameter`）；`details` 只在有結構化事實時出現（目前為 `window_limit_reached` 與 `unsupported_parameter` 的 `parameter`）。固定政策無候選回 422；暫時全部供應不可用回 503。Unknown 結果須附已有 request ID，不能因 HTTP 5xx 就認定未執行。
 
 ## 6. 付款 ingress 與事件
 

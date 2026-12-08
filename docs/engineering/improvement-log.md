@@ -9,6 +9,34 @@ starting a new round, and add to it instead of repeating work.
 required. Hosted CI is not used. Last full run, 2026-11-07: TypeScript 140 tests, Go `-race` all packages, Python 249 tests
 (also on 3.10), ruff, mypy and gofmt clean.
 
+## 2026-12-08: sampling controls an offering refuses (`rejects`)
+
+Closes the per-model gap left below: newer Claude models refuse any non-default sampling, with or without thinking.
+That stays data on the offering, as in Super Router Cloud (`backends/rust`, branch `feat/rust-reasoning-capabilities`),
+whose names and semantics are matched: `rejects`, `valid_rejects`, `parameter_rejected`, `unsupported_parameter`.
+
+- **Contract.** `Offering` gains optional `rejects`: request parameters the offering refuses, from Cloud's
+  `SamplingParam` set (`temperature`, `top_p`, which is also all the OSS contract's `sampling` could refuse: `stop`
+  and `seed` are provider capabilities). Unique; an empty list refuses nothing and is kept as sent; anything else
+  (unknown or uppercase name, repeat, `null`, not an array) is 400 `invalid_request`. All four backends.
+- **Routing.** An offering is excluded as `parameter_rejected` when the call sets one of its `rejects` (any value,
+  with or without `reasoning`), right after `reasoning_unsupported`, as in Cloud (after the reasoning checks). The
+  OSS-only, wire-keyed `reasoning_sampling_conflict` (thinking on the Anthropic wire, older models) stays and comes
+  right after it: an offering whose data refuses the control is reported as refusing it, and the thinking rule only
+  speaks for offerings whose data allows it.
+- **422.** Nothing left with any `parameter_rejected` exclusion is 422 `unsupported_parameter` with
+  `details: {"parameter": ...}` (Cloud's shape), naming the first listed control the call sets on the first such
+  offering, plus a `message` (`sampling parameter "top_p" is not accepted by any eligible offering of this service`;
+  Cloud sends no message, the OSS 422s all carry one). As in Cloud it wins over every `unsupported_capability`
+  (here the thinking-sampling one, then the effort one). `unsupported_parameter` is added to the API_SPEC error table.
+  Cloud lists `rejects` on its catalog endpoints, not on `/v1/services`, so `/v1/services` is unchanged.
+- **Conformance.** `contracts.v1.json` +4 valid and +7 invalid service cases; `routing.v1.json` +11 hand-written
+  cases (both from the export scripts, earlier cases unchanged; the Rust copies take them before their extras).
+- **Gate (Windows host, local PostgreSQL 18 on 25433, database tests required).** TypeScript: typecheck, format,
+  217 tests, none skipped (`docs/generated/openapi.json` regenerated). Go: gofmt, vet, all 11 packages with tests (422
+  tests and subtests), without `-race`. Python: ruff, ruff format, mypy, 578 tests (811 subtests) with
+  `PYTHONUTF8=1` and a selector event loop. Rust: `cargo fmt --check`, clippy with `-D warnings`, 270 tests.
+
 ## 2026-12-08: Gemini thinking level and thinking's sampling limits
 
 Closes two gaps the entry below left open. All four backends, same conformance data.
@@ -36,8 +64,8 @@ Closes two gaps the entry below left open. All four backends, same conformance d
   `unsupported_capability` (the contract has no `unsupported_parameter`) whose `message` names the parameter and the
   effort (`temperature` first when both are sent); it takes precedence over the `reasoning_unsupported` message. The
   contract has no `top_k`. `routing.v1.json` +12 hand-written cases (the Rust copy takes them before its extras).
-- **Still not covered.** The per-model rule (newer Claude models refuse non-default sampling even without thinking)
-  stays the upstream's 400: it depends on the model, which the router does not read. Replaying an Anthropic tool-use
+- **Still not covered.** (The per-model rule, newer Claude models refusing non-default sampling even without thinking,
+  is now offering data: `rejects`, in the entry above.) Replaying an Anthropic tool-use
   turn with thinking on may need the earlier thinking blocks, which the router does not keep. Nothing was run against
   a live upstream.
 - **Gate (Windows host, local PostgreSQL 18 on 25433, database tests required).** TypeScript: typecheck, format, 215
