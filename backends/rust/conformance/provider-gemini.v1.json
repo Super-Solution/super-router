@@ -1446,6 +1446,193 @@
       "maxOutputTokens": 32
      }
     }
+   },
+   {
+    "name": "reasoning as offering data",
+    "offering": {
+     "id": "a",
+     "provider": "gemini",
+     "model": "mock-model",
+     "upstream_model": "upstream-model",
+     "region": "test",
+     "labels": [],
+     "enabled": true,
+     "source": "byok",
+     "max_input_tokens": 1024,
+     "max_output_tokens": 128,
+     "price": {
+      "asset": "USD",
+      "input": "1",
+      "cached": "1",
+      "cache_write": "1",
+      "output": "1",
+      "per": 1
+     },
+     "reasoning": {
+      "levels": [
+       "minimal",
+       "low",
+       "medium",
+       "high",
+       "xhigh"
+      ],
+      "wire": "gemini.thinking_level"
+     }
+    },
+    "invocation": {
+     "service": "chat",
+     "customer_id": "c1",
+     "payer_mode": "developer",
+     "input": {
+      "messages": [
+       {
+        "role": "user",
+        "content": "Find it"
+       }
+      ]
+     },
+     "limits": {
+      "max_output_tokens": 32,
+      "timeout_ms": 30000
+     },
+     "stream": false,
+     "reasoning": {
+      "effort": "high"
+     }
+    },
+    "body": {
+     "contents": [
+      {
+       "role": "user",
+       "parts": [
+        {
+         "text": "Find it"
+        }
+       ]
+      }
+     ],
+     "generationConfig": {
+      "maxOutputTokens": 32,
+      "thinkingConfig": {
+       "thinkingLevel": "high"
+      }
+     }
+    }
+   },
+   {
+    "name": "reasoning with structured output and sampling",
+    "offering": {
+     "id": "a",
+     "provider": "gemini",
+     "model": "mock-model",
+     "upstream_model": "upstream-model",
+     "region": "test",
+     "labels": [],
+     "enabled": true,
+     "source": "byok",
+     "max_input_tokens": 1024,
+     "max_output_tokens": 128,
+     "price": {
+      "asset": "USD",
+      "input": "1",
+      "cached": "1",
+      "cache_write": "1",
+      "output": "1",
+      "per": 1
+     },
+     "reasoning": {
+      "levels": [
+       "minimal",
+       "low",
+       "medium",
+       "high",
+       "xhigh"
+      ],
+      "wire": "gemini.thinking_level"
+     }
+    },
+    "invocation": {
+     "service": "chat",
+     "customer_id": "c1",
+     "payer_mode": "developer",
+     "input": {
+      "messages": [
+       {
+        "role": "user",
+        "content": "Weather?"
+       }
+      ]
+     },
+     "limits": {
+      "max_output_tokens": 32,
+      "timeout_ms": 30000
+     },
+     "stream": false,
+     "reasoning": {
+      "effort": "minimal"
+     },
+     "sampling": {
+      "temperature": 0.3,
+      "top_p": 0.8
+     },
+     "response_format": {
+      "type": "json_schema",
+      "json_schema": {
+       "name": "weather",
+       "schema": {
+        "type": "object",
+        "properties": {
+         "city": {
+          "type": "string"
+         },
+         "temp": {
+          "type": "number"
+         }
+        },
+        "required": [
+         "city"
+        ],
+        "additionalProperties": false
+       }
+      }
+     }
+    },
+    "body": {
+     "contents": [
+      {
+       "role": "user",
+       "parts": [
+        {
+         "text": "Weather?"
+        }
+       ]
+      }
+     ],
+     "generationConfig": {
+      "maxOutputTokens": 32,
+      "responseMimeType": "application/json",
+      "responseJsonSchema": {
+       "type": "object",
+       "properties": {
+        "city": {
+         "type": "string"
+        },
+        "temp": {
+         "type": "number"
+        }
+       },
+       "required": [
+        "city"
+       ],
+       "additionalProperties": false
+      },
+      "temperature": 0.3,
+      "topP": 0.8,
+      "thinkingConfig": {
+       "thinkingLevel": "minimal"
+      }
+     }
+    }
    }
   ],
   "streams": [

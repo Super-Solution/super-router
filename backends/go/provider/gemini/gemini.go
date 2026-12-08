@@ -39,10 +39,21 @@ var _ contracts.CapableProvider = (*Provider)(nil)
 
 // Capabilities implements contracts.CapableProvider: tool calling, image input (inline data only), structured output and
 // the temperature, top_p and stop controls. No seed (the API's is a 32-bit integer; the contract's is wider) and no
-// reasoning effort (its thinking controls differ by model).
+// top-level reasoning_effort: an effort reaches it as reasoning.effort on an offering whose wire it serves.
 func (p *Provider) Capabilities() contracts.ProviderCapabilities {
 	return contracts.ProviderCapabilities{Tools: true, Images: true, StructuredOutput: true, Temperature: true, TopP: true, Stop: true}
 }
+
+// wire is the only reasoning wire this adapter writes: generationConfig.thinkingConfig.thinkingLevel, set to the
+// requested effort unchanged. Which levels a model accepts is data on the offering (levels differ by model), so there is
+// no per-model mapping here, and thinkingBudget is never sent (the API refuses it beside thinkingLevel with a 400).
+// https://ai.google.dev/gemini-api/docs/thinking (generateContent: "generationConfig": {"thinkingConfig":
+// {"thinkingLevel": "low"}}); https://ai.google.dev/api/generate-content (GenerationConfig.thinkingConfig,
+// ThinkingConfig.thinkingLevel).
+const wire = "gemini.thinking_level"
+
+// ReasoningWires implements contracts.ReasoningProvider.
+func (p *Provider) ReasoningWires() []string { return []string{wire} }
 
 // Option configures New.
 type Option func(*Provider)
@@ -144,6 +155,9 @@ func (p *Provider) Invoke(ctx context.Context, in contracts.Invocation, offering
 	if in.Input.Task != nil {
 		return perr(true, false, "unsupported_task")
 	}
+	if in.Reasoning != nil && (offering.Reasoning == nil || offering.Reasoning.Wire != wire) {
+		return perr(true, false, "unsupported_capability")
+	}
 	key := p.key()
 	if key == "" {
 		return perr(true, false, "credentials_missing")
@@ -182,6 +196,10 @@ func (p *Provider) Invoke(ctx context.Context, in contracts.Invocation, offering
 		if s.Stop != nil {
 			config["stopSequences"] = s.Stop
 		}
+	}
+	// The effort joins whatever else generationConfig carries (structured output, sampling): one object, merged.
+	if in.Reasoning != nil {
+		config["thinkingConfig"] = map[string]any{"thinkingLevel": in.Reasoning.Effort}
 	}
 	fields := map[string]any{"contents": turns, "generationConfig": config}
 	// Omitted rather than sent empty when there is no system message.

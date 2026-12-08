@@ -4,11 +4,13 @@ package gemini_test
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -273,6 +275,56 @@ func TestARetryAfterOnARefusalIsCarriedInMilliseconds(t *testing.T) {
 		}
 		if pe.RetryAfterMs != c.want {
 			t.Errorf("%d %q: RetryAfterMs %d, want %d", c.status, c.header, pe.RetryAfterMs, c.want)
+		}
+	}
+}
+
+func TestReasoningWritesThinkingLevelBesideTheRestOfGenerationConfig(t *testing.T) {
+	var bodies []map[string]any
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var b map[string]any
+		_ = json.NewDecoder(r.Body).Decode(&b)
+		bodies = append(bodies, b)
+		w.WriteHeader(400)
+	}))
+	defer srv.Close()
+	p := gemini.New(func() string { return "k" }, gemini.WithBaseURL(srv.URL))
+	offering := contracts.Offering{UpstreamModel: "gemini-test", Reasoning: &contracts.ReasoningCapability{Levels: []string{"minimal", "xhigh"}, Wire: "gemini.thinking_level"}}
+	in := invocation()
+	in.Reasoning = &contracts.Reasoning{Effort: "xhigh"}
+	temperature := 0.5
+	in.Sampling = &contracts.Sampling{Temperature: &temperature}
+	in.ResponseFormat = &contracts.ResponseFormat{Type: "json_schema", JSONSchema: contracts.JSONSchema{Name: "a", Schema: contracts.JSONObject{"type": "object"}}}
+	noop := func(contracts.ProviderEvent) error { return nil }
+	_ = p.Invoke(context.Background(), in, offering, noop)
+	_ = p.Invoke(context.Background(), invocation(), offering, noop)
+	if len(bodies) != 2 {
+		t.Fatalf("%v", bodies)
+	}
+	want := map[string]any{
+		"maxOutputTokens":    float64(16),
+		"temperature":        0.5,
+		"responseMimeType":   "application/json",
+		"responseJsonSchema": map[string]any{"type": "object"},
+		"thinkingConfig":     map[string]any{"thinkingLevel": "xhigh"},
+	}
+	if !reflect.DeepEqual(bodies[0]["generationConfig"], want) {
+		t.Fatalf("%v", bodies[0]["generationConfig"])
+	}
+	if raw, _ := json.Marshal(bodies[0]); strings.Contains(string(raw), "thinkingBudget") {
+		t.Fatalf("thinkingBudget sent: %s", raw)
+	}
+	if _, ok := bodies[1]["generationConfig"].(map[string]any)["thinkingConfig"]; ok {
+		t.Fatalf("thinkingConfig sent without being asked: %v", bodies[1])
+	}
+	if got := p.ReasoningWires(); !reflect.DeepEqual(got, []string{"gemini.thinking_level"}) {
+		t.Fatalf("%v", got)
+	}
+	for _, other := range []*contracts.ReasoningCapability{nil, {Levels: []string{"xhigh"}, Wire: "anthropic.output_config.effort"}} {
+		offering.Reasoning = other
+		var pe *contracts.ProviderError
+		if err := p.Invoke(context.Background(), in, offering, noop); !errors.As(err, &pe) || !pe.Definitive || pe.Code != "unsupported_capability" || len(bodies) != 2 {
+			t.Fatalf("%v", err)
 		}
 	}
 }
