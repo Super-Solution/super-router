@@ -32,7 +32,7 @@
 
 | Method / path | Scope | 說明 |
 | --- | --- | --- |
-| `GET /v1/services` | invoke | 可呼叫的已發布 Services，不暴露管理設定與成本 |
+| `GET /v1/services` | invoke | 可呼叫的已發布 Services，不暴露管理設定與成本；含 `reasoning.levels`（見 3.1.1） |
 | `GET /v1/services/{id}` | invoke | 能力、輸入限制、售價摘要、active version。設計項目，尚未實作：四個伺服器只有清單 `GET /v1/services`，單一 Service 回 404 |
 | `GET /v1/models` | invoke | 已授權的公開模型資訊。只有 Super Router Cloud 提供；自架的四個伺服器（TypeScript、Go、Rust、Python）沒有這個端點，回 404 |
 | `POST /v1/inferences` | invoke | 執行 Service，支援 JSON／SSE |
@@ -74,6 +74,25 @@
 提示快取（`conformance/contracts.v1.json`、`conformance/tools.v1.json`）：請求可帶 `cache: {"mode": "auto" | "none"}`（不接受其他欄位，沒有 `ttl`）。這是提示，不是 capability：`auto` 只對有明確開關的 provider 生效，目前只有 Anthropic Messages，它會在上游請求頂層加 `cache_control: {"type": "ephemeral"}`（5 分鐘；依 Anthropic 官方文件，快取至最後一個可快取區塊，首次寫入為輸入價的 1.25 倍、讀取為 0.1 倍）；OpenAI 與 Gemini 本來就自動快取，不送任何東西。省略 `cache` 或 `none` 時完全不送，**預設為關閉**，因此沒有人會在不知情下付寫入費；這個預設值（開或關）是 owner 的決定，改它不需要改契約。計費沿用既有的 `cache_write` 與 `cached` meter（預留上限本來就取輸入、快取讀取、快取寫入三者的最高費率，所以預留夠用）。**不含** 1 小時快取（它需要第五個 meter，會動 `Meters`、`charge()` 與 `pricing.v1.json`，等 owner 決定）。自動快取在 Amazon Bedrock 上會被上游以 400 拒絕，所以只適用 Anthropic 自家 API。以上同樣只用固定的測試資料驗證，未對真實上游驗證。
 
 輸出與逾時上限：`limits.max_output_tokens`、offering 與 Service 的 `max_output_tokens` 上限為 131072（原為 8192，無法上架 128,000 token 輸出的模型）；`limits.timeout_ms` 上限為 600000（原為 120000，超過兩分鐘的推理串流會被切斷）。實際生效的仍是 Service 與 offering 自己設定的值，這只是契約的天花板。
+
+### 3.1.1 推理強度 `reasoning`
+
+Invocation 可帶選填 `"reasoning": {"effort": "minimal" | "low" | "medium" | "high" | "xhigh"}`（strict object）。未知 effort、多餘欄位、`null` 皆回 400 `invalid_request`。省略時行為完全不變：router 不注入預設值，adapter 也不送任何推理欄位，canonical JSON 與冪等摘要不變。四個資料平面（TypeScript、Go、Rust、Python）行為相同。
+
+它與 3.1 的頂層 `reasoning_effort`（`low`、`medium`、`high`，provider 的 capability）並存，兩者互斥：同時帶兩個回 400 `invalid_request`。`reasoning_effort` 行為不變（只有宣告該 capability 的 provider 承載，目前是 OpenAI Responses）；`reasoning.effort` 由 offering 資料決定可用等級，Anthropic 也能承載。兩者在 OpenAI 寫到同一個 `reasoning.effort` 欄位。
+
+哪些 effort 可用是 offering 上的資料，不是程式裡的模型名稱判斷。Offering 可帶選填 `reasoning`：
+
+```json
+"reasoning": {"levels": ["low", "medium", "high"], "default": "medium", "wire": "openai.reasoning.effort"}
+```
+
+- `levels`：非空、不重複的 effort 陣列；`default`（選填）必須在 `levels` 內，只是記錄上游未指定時的預設，router 不會代送。
+- `wire`：adapter 寫入 effort 的位置，`openai.reasoning.effort`（OpenAI Responses `reasoning.effort`）、`anthropic.output_config.effort`（Anthropic Messages：`thinking: {"type": "adaptive"}` 加 `output_config.effort`，不送 `budget_tokens`；與 structured output 的 `output_config.format` 合併在同一個 `output_config`，與 `cache_control` 並存）、`openai_chat.reasoning_effort`、`gemini.thinking_level`。後兩者目前沒有 adapter 服務（Rust、Go 的 Gemini provider 也尚未寫 `gemini.thinking_level`，帶 effort 路由到它會回 422）。Anthropic 開啟 thinking 時，上游對 `temperature`、`top_p` 有額外限制，本層不預先檢查，由上游以 400 拒絕（請求本身被拒，不重試）。
+
+Routing：帶 `reasoning` 時，沒有 `reasoning` capability 或 `levels` 不含該 effort 的 offering 以 `reasoning_unsupported` 排除（順序在 `output_limit` 之後、`meter_limit` 與 `budget_exceeded` 之前；Rust、Go 的 `structured_output_unsupported` 排在它之後）。沒有候選且有任一 offering 因 `reasoning_unsupported` 被排除時回 422 `unsupported_capability`，`message` 寫出被拒的 effort；不做最近等級的對應。通過 provider capability 篩選（`capability_unsupported`）的候選中，若有任一個所屬 provider adapter 不服務該 offering 的 `wire`，也在預留前回 422 `unsupported_capability`（這是設定錯誤，Rust、Go 即使該 offering 正在健康冷卻中也照樣拒絕）。
+
+`GET /v1/services` 的每個 service 帶 `reasoning: {"levels": [...]}`：所有啟用 offering 都接受的 effort 交集，依 effort 由低到高排列。只要有一個啟用 offering 沒有 `reasoning` capability、沒有啟用 offering，或交集為空，就省略此欄位，因為這時有些 effort 會被部分 offering 拒絕。
 
 ### 3.2 成功回應
 
@@ -206,7 +225,7 @@ Publish 需驗證同租戶 references、能力、價格 asset、有限預算與�
 | 502 | upstream_failed | 是否可重試由確定執行狀態決定 |
 | 503 | provider_unavailable、execution_unknown | `provider_unavailable`：沒有可用的供應轉接器；`execution_unknown`：結果不確定；兩者都保持 key，回應附 request ID 時先查 request 狀態，可能仍 pending |
 
-固定政策無候選回 422；暫時全部供應不可用回 503。Unknown 結果須附已有 request ID，不能因 HTTP 5xx 就認定未執行。
+`message` 只在伺服器有可讀說明時出現（目前為 `unsupported_capability` 的推理強度拒絕）；`details` 只在有結構化事實時出現（目前為 `window_limit_reached`）。固定政策無候選回 422；暫時全部供應不可用回 503。Unknown 結果須附已有 request ID，不能因 HTTP 5xx 就認定未執行。
 
 ## 6. 付款 ingress 與事件
 

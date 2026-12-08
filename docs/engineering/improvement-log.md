@@ -9,6 +9,53 @@ starting a new round, and add to it instead of repeating work.
 required. Hosted CI is not used. Last full run, 2026-11-07: TypeScript 140 tests, Go `-race` all packages, Python 249 tests
 (also on 3.10), ruff, mypy and gofmt clean.
 
+## 2026-12-08: reasoning effort as offering data
+
+The SuperChat kit moved model knowledge out of its adapters; which reasoning levels a model accepts, its default and
+where the effort goes on the vendor's wire now live on the router's offerings. All four backends (TypeScript, Go,
+Python, Rust) implement it from the same conformance data.
+
+- **Contract.** `Invocation` gains optional `reasoning: {effort}` with effort `minimal`, `low`, `medium`, `high` or
+  `xhigh` (`ReasoningLevel`; strict, anything else is 400 `invalid_request`). `Offering` gains optional
+  `reasoning: {levels, default?, wire}`: `levels` non-empty and unique, `default` in `levels`, `wire` one of
+  `openai.reasoning.effort`, `anthropic.output_config.effort`, `openai_chat.reasoning_effort`, `gemini.thinking_level`.
+  Stored inside the service JSON, so no migration.
+- **Next to 0.5.0's `reasoning_effort`.** The top-level `reasoning_effort` (`low`, `medium`, `high`; a provider
+  capability, OpenAI only) is unchanged. The two are exclusive: a request with both is 400 `invalid_request`. On
+  OpenAI both land on the same `reasoning.effort` field.
+- **Routing.** With `reasoning`, an offering without the capability or whose `levels` lack the effort is excluded as
+  `reasoning_unsupported` (after `output_limit`; in Rust and Go before `structured_output_unsupported`). If nothing is
+  left and any offering was excluded that way, the router answers 422 `unsupported_capability` naming the effort
+  (owner decision: strict, no nearest-level mapping). Without `reasoning` nothing changes and no default is injected.
+- **Adapters.** Providers declare the wires they write (`reasoningWires` in TypeScript, `contracts.ReasoningProvider`
+  in Go, `reasoning_wires` in Python, `Provider::reasoning_wires` in Rust). After the provider capability filter
+  (`capability_unsupported`), a remaining candidate whose wire its provider does not serve is 422
+  `unsupported_capability` before any reservation (Rust and Go check this before the health book's cooling, since it
+  is a configuration error); the adapter itself also refuses it as a definitive `unsupported_capability` without
+  calling upstream. OpenAI Responses gets `reasoning: {effort}`; Anthropic Messages gets `thinking: {type: "adaptive"}`
+  plus `output_config.effort`, in the same `output_config` object as structured output's `format`, alongside the
+  automatic-caching `cache_control` (`budget_tokens` is never sent). The mock providers serve every wire. No Gemini or
+  Chat Completions wire is written yet (the Rust and Go Gemini providers serve none), so those wires are refused with
+  422.
+- **HTTP.** Error bodies carry `message` when the server has an explanation (only this 422 so far), next to the
+  existing `details`. `GET /v1/services` lists `reasoning.levels`: the intersection across enabled offerings in effort
+  order, omitted when any enabled offering lacks the capability, no offering is enabled, or the intersection is empty.
+  `GET /v1/models` stays unimplemented.
+- **Conformance.** `contracts.v1.json` +12 service and +13 invocation cases (both spellings together and
+  `reasoning_effort: "xhigh"` are refused); `routing.v1.json` +86 cases (80 random with random capabilities and
+  efforts, 6 hand-written); `dataplane.v1.json` +2 scenarios; `tools.v1.json` +2 request bodies per provider (a
+  request case may now carry its own `offering`, which the Go and Rust runners honour). The Rust copies take the new
+  cases right after the reference's, before the Rust-only extras.
+- **Not covered.** Anthropic restricts `temperature` and `top_p` while thinking is on; the router does not check this,
+  so the upstream refuses it with a 400 (a refused request, not retried). Replaying an Anthropic tool-use turn with
+  thinking on may need the earlier thinking blocks, which the router does not keep. Nothing here was run against a
+  live upstream.
+- **Gate (Windows host, local PostgreSQL 18 on 25432 because Docker did not start).** TypeScript: typecheck, format,
+  213 tests, none skipped. Go: gofmt, vet, all packages with PostgreSQL required, without `-race` (the only C compiler
+  is a 32-bit MinGW, so cgo cannot build). Python: ruff, ruff format, mypy, 563 tests with PostgreSQL required, run
+  with `PYTHONUTF8=1` and a selector event loop (psycopg async refuses the Windows Proactor loop; neither workaround is
+  in the repo). Rust: `cargo fmt --check`, clippy with `-D warnings`, 262 tests with PostgreSQL required.
+
 ## 2026-11-07
 
 Found and fixed:
@@ -36,6 +83,11 @@ issued by the TypeScript control plane); Python data plane and ASGI server; tran
   unknown and keeps the reservation held; redirects are never followed; usage must be complete or the outcome is
   unknown.
 - Money is decimal strings and exact integers. No floats in pricing or settlement.
+- Reasoning effort (all four backends): `Invocation.reasoning.effort` and `Offering.reasoning {levels, default?, wire}` parse identically
+  (`contracts.v1.json`); routing excludes with `reasoning_unsupported` right after `output_limit` (`routing.v1.json`);
+  no candidate left with any `reasoning_unsupported` exclusion is 422 `unsupported_capability` with a `message`, and so
+  is a candidate whose provider does not serve the offering's `wire` (`dataplane.v1.json` and per-backend tests).
+  Adapters hold no model knowledge: they write the effort only where `wire` says and send nothing when it is absent.
 
 ## Open
 

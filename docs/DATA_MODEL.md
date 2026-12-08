@@ -41,6 +41,8 @@
 | service_versions | service_id, version, selection_mode, model_id, group_version_id, policy_version_id, price_version_id, contract | specific 與 group 目標 XOR；所有 references 固定版本 |
 | price_versions | workspace_id, environment_id, asset_id, meter_rates, rounding_policy, failure_policy | 發布後 immutable，明確定義 partial output 收費 |
 
+Offering 的推理能力是 service 定義內的資料（`offerings[].reasoning`，JSON 欄位，不需 migration）：`levels`（非空、不重複，取值 `minimal`、`low`、`medium`、`high`、`xhigh`）、選填 `default`（必須在 `levels` 內）與 `wire`（`openai.reasoning.effort`、`anthropic.output_config.effort`、`openai_chat.reasoning_effort`、`gemini.thinking_level`）。程式不依模型名稱推斷能力；router 依 `levels` 排除 offering，adapter 只依 `wire` 寫入。規則見 [API 規格 3.1.1](API_SPEC.md)。
+
 模型、平台 offering 等共用 catalog 與 tenant 表不同安全域。租戶只讀已授權的公開 catalog projection；不能因為模型共用就直接 join 讀平台 connection secrets。
 
 ## 3. 請求與成本證據
