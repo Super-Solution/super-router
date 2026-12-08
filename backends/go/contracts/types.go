@@ -8,6 +8,7 @@ package contracts
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 
 	"github.com/Super-Solution/super-router/backends/go/pricing"
 )
@@ -197,6 +198,38 @@ type ReasoningCapability struct {
 // Accepts reports whether the capability lists an effort.
 func (r *ReasoningCapability) Accepts(effort string) bool {
 	return r != nil && contains(r.Levels, effort)
+}
+
+// ThinkingWire is the wire whose adapter turns thinking on with the effort: the Anthropic adapter sends
+// `thinking: {type: "adaptive"}` next to output_config.effort, and only when the request carries Reasoning.
+const ThinkingWire = "anthropic.output_config.effort"
+
+// ThinkingSamplingConflict names the sampling control a request with Reasoning cannot send on ThinkingWire, or "".
+// While thinking is on, Anthropic refuses temperature (any value) and accepts top_p only from 0.95 to 1 (the contract
+// has no top_k, which thinking also refuses). Newer models refuse any non-default sampling with or without thinking;
+// that is per-model and stays the upstream's 400. Keyed on the wire, never on a model name.
+// https://platform.claude.com/docs/en/build-with-claude/thinking ("Limits and feature compatibility", "Sampling
+// parameters"); https://platform.claude.com/docs/en/build-with-claude/extended-thinking;
+// https://platform.claude.com/docs/en/build-with-claude/effort
+func ThinkingSamplingConflict(in Invocation) string {
+	s := in.Sampling
+	switch {
+	case s == nil:
+		return ""
+	case s.Temperature != nil:
+		return "temperature"
+	case s.TopP != nil && *s.TopP < 0.95:
+		return "top_p"
+	}
+	return ""
+}
+
+// ThinkingSamplingMessage is the 422 message when no offering is left because of ThinkingSamplingConflict.
+func ThinkingSamplingMessage(in Invocation) string {
+	if ThinkingSamplingConflict(in) == "temperature" {
+		return fmt.Sprintf("sampling parameter \"temperature\" is not supported with reasoning effort %q by any eligible offering of this service", in.Reasoning.Effort)
+	}
+	return fmt.Sprintf("sampling parameter \"top_p\" below 0.95 is not supported with reasoning effort %q by any eligible offering of this service", in.Reasoning.Effort)
 }
 
 func contains(list []string, s string) bool {

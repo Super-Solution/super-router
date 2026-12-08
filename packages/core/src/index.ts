@@ -220,6 +220,28 @@ export function canonical(value: unknown): string {
     );
   return JSON.stringify(value);
 }
+/**
+ * The wire whose adapter turns thinking on with the effort: the Anthropic adapter sends `thinking: {type: "adaptive"}`
+ * next to `output_config.effort`, and only when the request carries `reasoning`.
+ */
+export const THINKING_WIRE = "anthropic.output_config.effort";
+/**
+ * The sampling control a request with `reasoning` cannot send on {@link THINKING_WIRE}, or undefined. While thinking is
+ * on, Anthropic refuses `temperature` (any value) and accepts `top_p` only from 0.95 to 1 (the contract has no
+ * `top_k`, which thinking also refuses). Newer models refuse any non-default sampling with or without thinking; that is
+ * per-model and stays the upstream's 400. Keyed on the wire, never on a model name.
+ * https://platform.claude.com/docs/en/build-with-claude/thinking ("Limits and feature compatibility", "Sampling
+ * parameters"); https://platform.claude.com/docs/en/build-with-claude/extended-thinking;
+ * https://platform.claude.com/docs/en/build-with-claude/effort
+ */
+export function thinkingSamplingConflict(
+  input: Invocation,
+): "temperature" | "top_p" | undefined {
+  const s = input.sampling;
+  if (s?.temperature !== undefined) return "temperature";
+  if (s?.top_p !== undefined && s.top_p < 0.95) return "top_p";
+  return undefined;
+}
 export function route(service: Service, input: Invocation) {
   const excluded: { id: string; reason: string }[] = [];
   const candidates = service.offerings
@@ -243,6 +265,12 @@ export function route(service: Service, input: Invocation) {
         !o.reasoning?.levels.includes(input.reasoning.effort)
       )
         reason = "reasoning_unsupported";
+      else if (
+        input.reasoning &&
+        o.reasoning?.wire === THINKING_WIRE &&
+        thinkingSamplingConflict(input)
+      )
+        reason = "reasoning_sampling_conflict";
       if (!reason && input.input.task) {
         const key = kindMeter[input.input.task.kind];
         const units = input.limits.max_usage?.[key];
@@ -350,6 +378,21 @@ export class Router {
       throw new RouterError("unsupported_capability", 422);
     const decision = route(service, input);
     const effort = input.reasoning?.effort;
+    // An offering that accepts the effort but not with this sampling says more than one that lacks the effort: the
+    // request goes through once the named parameter is dropped.
+    if (
+      !decision.candidates.length &&
+      decision.excluded.some((x) => x.reason === "reasoning_sampling_conflict")
+    )
+      throw new RouterError(
+        "unsupported_capability",
+        422,
+        false,
+        undefined,
+        thinkingSamplingConflict(input) === "temperature"
+          ? `sampling parameter "temperature" is not supported with reasoning effort "${effort}" by any eligible offering of this service`
+          : `sampling parameter "top_p" below 0.95 is not supported with reasoning effort "${effort}" by any eligible offering of this service`,
+      );
     if (
       !decision.candidates.length &&
       decision.excluded.some((x) => x.reason === "reasoning_unsupported")

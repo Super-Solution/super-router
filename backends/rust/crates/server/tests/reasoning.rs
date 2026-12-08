@@ -11,7 +11,11 @@ use axum::body::Body;
 use axum::http::{header, Method, Request, StatusCode};
 use http_body_util::BodyExt;
 use serde_json::{json, Value};
-use super_router_contracts::{parse_service, Invocation, Offering, Principal, Provider, ProviderStream};
+use std::sync::Mutex;
+
+use super_router_contracts::{
+    parse_service, Invocation, Offering, Principal, Provider, ProviderCapabilities, ProviderStream, REASONING_WIRES,
+};
 use super_router_router::{DataStore, MockProvider, Router};
 use super_router_server::{handler, Key, Options, StaticKeys};
 use super_router_store_memory::MemoryStore;
@@ -178,4 +182,71 @@ async fn services_list_the_levels_every_enabled_offering_shares() {
         setup(Arc::new(MockProvider::new("success")), &[offering("a", &with_reasoning(OPENAI)), offering("b", &with_reasoning(disjoint))])
             .await;
     assert!(f.services().await.get("reasoning").is_none());
+}
+
+/// A provider that carries the sampling controls (so the capability filter lets temperature and top_p through), serves
+/// every reasoning wire and records which offering each call went to.
+#[derive(Default)]
+struct Sampled {
+    offerings: Mutex<Vec<String>>,
+}
+
+impl Provider for Sampled {
+    fn capabilities(&self) -> ProviderCapabilities {
+        ProviderCapabilities { temperature: true, top_p: true, ..ProviderCapabilities::default() }
+    }
+
+    fn reasoning_wires(&self) -> &'static [&'static str] {
+        &REASONING_WIRES
+    }
+
+    fn invoke(&self, input: &Invocation, offering: &Offering) -> ProviderStream {
+        self.offerings.lock().unwrap().push(offering.id.clone());
+        MockProvider::new("success").invoke(input, offering)
+    }
+}
+
+#[tokio::test]
+async fn thinking_sampling_limits_exclude_the_anthropic_wire_and_another_offering_serves() {
+    let provider = Arc::new(Sampled::default());
+    // `b` costs more, so `a` (on the thinking wire) is chosen whenever it is eligible.
+    let dear = offering("b", r#","reasoning":{"levels":["high"],"wire":"openai.reasoning.effort"}"#)
+        .replace(r#""input":"1""#, r#""input":"9""#)
+        .replace(r#""output":"1""#, r#""output":"9""#);
+    let f = setup(provider.clone(), &[offering("a", &with_reasoning(ANTHROPIC)), dear]).await;
+    for (idem, extra) in [
+        ("k1", r#","reasoning":{"effort":"high"},"sampling":{"temperature":0.2}"#),
+        ("k2", r#","reasoning":{"effort":"high"},"sampling":{"top_p":0.5}"#),
+        ("k3", r#","reasoning":{"effort":"high"},"sampling":{"top_p":0.95}"#),
+        ("k4", r#","sampling":{"temperature":0.2}"#),
+    ] {
+        let (status, body) = f.infer(idem, extra).await;
+        assert_eq!(status, StatusCode::OK, "{extra}: {body}");
+    }
+    assert_eq!(*provider.offerings.lock().unwrap(), ["b", "b", "a", "a"]);
+}
+
+#[tokio::test]
+async fn thinking_sampling_limits_with_nothing_left_are_422_naming_the_parameter() {
+    let provider = Arc::new(Sampled::default());
+    let f = setup(provider.clone(), &[offering("a", &with_reasoning(ANTHROPIC))]).await;
+    for (idem, extra, want) in [
+        (
+            "k1",
+            r#","reasoning":{"effort":"medium"},"sampling":{"temperature":1,"top_p":0.5}"#,
+            r#"sampling parameter "temperature" is not supported with reasoning effort "medium""#,
+        ),
+        (
+            "k2",
+            r#","reasoning":{"effort":"medium"},"sampling":{"top_p":0.94}"#,
+            r#"sampling parameter "top_p" below 0.95 is not supported with reasoning effort "medium""#,
+        ),
+    ] {
+        let (status, body) = f.infer(idem, extra).await;
+        assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY, "{body}");
+        assert_eq!(body["error"]["code"], "unsupported_capability");
+        assert!(body["error"]["message"].as_str().unwrap().starts_with(want), "{body}");
+    }
+    assert!(provider.offerings.lock().unwrap().is_empty());
+    assert_eq!(f.held().await, ["0"]);
 }

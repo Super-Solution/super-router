@@ -153,3 +153,64 @@ func TestReasoningAndReasoningEffortAreExclusive(t *testing.T) {
 		t.Fatalf("provider called %d times", f.mock.Calls())
 	}
 }
+
+// samplingMock carries the sampling controls, so the capability filter lets temperature and top_p through.
+type samplingMock struct{ *router.MockProvider }
+
+func (samplingMock) Capabilities() contracts.ProviderCapabilities {
+	return contracts.ProviderCapabilities{Temperature: true, TopP: true}
+}
+
+func TestThinkingSamplingLimitsExcludeTheAnthropicWireAndFallBack(t *testing.T) {
+	thinking, other := samplingMock{router.NewMockProvider("success")}, samplingMock{router.NewMockProvider("success")}
+	f := reasoningFixture(t, func(s *contracts.Service) {
+		second := s.Offerings[0]
+		second.ID, second.Provider = "b", "other"
+		second.Price.Input, second.Price.Output = "9", "9"
+		second.Reasoning = capability("openai.reasoning.effort", "high")
+		s.Offerings[0].Provider = "thinking"
+		s.Offerings[0].Reasoning = capability("anthropic.output_config.effort", "high")
+		s.Offerings = append(s.Offerings, second)
+	}, map[string]contracts.Provider{"thinking": thinking, "other": other})
+	for i, extra := range []string{
+		`,"reasoning":{"effort":"high"},"sampling":{"temperature":0.2}`, // excluded: the other offering serves
+		`,"reasoning":{"effort":"high"},"sampling":{"top_p":0.5}`,       // excluded: the other offering serves
+		`,"reasoning":{"effort":"high"},"sampling":{"top_p":0.95}`,      // allowed: the cheaper thinking offering serves
+		`,"sampling":{"temperature":0.2}`,                               // no effort, no thinking: not restricted
+	} {
+		res := f.do(t, "POST", "/v1/inferences", "owner-key", "k"+string(rune('a'+i)), strings.Replace(body, "%s", extra, 1))
+		if res.StatusCode != 200 {
+			t.Fatalf("%s: status %d", extra, res.StatusCode)
+		}
+	}
+	if thinking.Calls() != 2 || other.Calls() != 2 {
+		t.Fatalf("thinking %d, other %d", thinking.Calls(), other.Calls())
+	}
+}
+
+func TestThinkingSamplingLimitsWithNothingLeftIs422NamingTheParameter(t *testing.T) {
+	mock := samplingMock{router.NewMockProvider("success")}
+	f := reasoningFixture(t, func(s *contracts.Service) {
+		s.Offerings[0].Reasoning = capability("anthropic.output_config.effort", "low")
+	}, map[string]contracts.Provider{"ok": mock})
+	for key, c := range map[string]struct{ extra, want string }{
+		"k1": {`,"reasoning":{"effort":"low"},"sampling":{"temperature":1,"top_p":0.5}`, `sampling parameter "temperature" is not supported with reasoning effort "low"`},
+		"k2": {`,"reasoning":{"effort":"low"},"sampling":{"top_p":0.94}`, `sampling parameter "top_p" below 0.95 is not supported with reasoning effort "low"`},
+	} {
+		res := f.do(t, "POST", "/v1/inferences", "owner-key", key, strings.Replace(body, "%s", c.extra, 1))
+		if res.StatusCode != 422 {
+			t.Fatalf("status %d", res.StatusCode)
+		}
+		e := decode(t, res)["error"].(map[string]any)
+		if e["code"] != "unsupported_capability" || !strings.HasPrefix(e["message"].(string), c.want) {
+			t.Fatalf("%v", e)
+		}
+	}
+	if mock.Calls() != 0 {
+		t.Fatalf("provider called %d times", mock.Calls())
+	}
+	balance := decode(t, f.do(t, "GET", "/v1/admin/balance", "owner-key", "", ""))
+	if row := balance["data"].([]any)[0].(map[string]any); row["held"] != "0" {
+		t.Fatalf("%v", balance)
+	}
+}

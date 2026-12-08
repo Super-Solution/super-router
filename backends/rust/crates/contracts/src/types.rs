@@ -247,6 +247,38 @@ impl ReasoningCapability {
     }
 }
 
+/// The wire whose adapter turns thinking on with the effort: the Anthropic adapter sends `thinking: {type: "adaptive"}`
+/// next to `output_config.effort`, and only when the request carries `reasoning`.
+pub const THINKING_WIRE: &str = "anthropic.output_config.effort";
+
+/// The sampling control a request with `reasoning` cannot send on [`THINKING_WIRE`], if any. While thinking is on,
+/// Anthropic refuses `temperature` (any value) and accepts `top_p` only from 0.95 to 1 (the contract has no `top_k`,
+/// which thinking also refuses). Newer models refuse any non-default sampling with or without thinking; that is
+/// per-model and stays the upstream's 400. Keyed on the wire, never on a model name.
+/// <https://platform.claude.com/docs/en/build-with-claude/thinking> ("Limits and feature compatibility", "Sampling
+/// parameters"); <https://platform.claude.com/docs/en/build-with-claude/extended-thinking>;
+/// <https://platform.claude.com/docs/en/build-with-claude/effort>
+pub fn thinking_sampling_conflict(input: &Invocation) -> Option<&'static str> {
+    let s = input.sampling.as_ref()?;
+    if s.temperature.is_some() {
+        return Some("temperature");
+    }
+    if s.top_p.is_some_and(|p| p < 0.95) {
+        return Some("top_p");
+    }
+    None
+}
+
+/// The 422 message when no offering is left because of [`thinking_sampling_conflict`].
+pub fn thinking_sampling_message(input: &Invocation) -> String {
+    let effort = input.reasoning.as_ref().map_or("", |r| r.effort.as_str());
+    if thinking_sampling_conflict(input) == Some("temperature") {
+        format!("sampling parameter \"temperature\" is not supported with reasoning effort \"{effort}\" by any eligible offering of this service")
+    } else {
+        format!("sampling parameter \"top_p\" below 0.95 is not supported with reasoning effort \"{effort}\" by any eligible offering of this service")
+    }
+}
+
 /// Asks for a reasoning effort, routed to the offerings whose [`ReasoningCapability`] lists it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]

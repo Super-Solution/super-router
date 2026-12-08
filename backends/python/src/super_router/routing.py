@@ -18,6 +18,43 @@ MEDIA_KEYS = ("images", "video_ms", "audio_ms", "tasks")
 _KIND_METER = {"image": "images", "video": "video_ms", "audio": "audio_ms", "task": "tasks"}
 
 
+THINKING_WIRE = "anthropic.output_config.effort"
+"""The wire whose adapter turns thinking on with the effort: the Anthropic adapter sends
+``thinking: {type: "adaptive"}`` next to ``output_config.effort``, and only when the request carries ``reasoning``."""
+
+
+def thinking_sampling_conflict(invocation: Mapping[str, Any]) -> str | None:
+    """The sampling control a request with ``reasoning`` cannot send on :data:`THINKING_WIRE`, or None.
+
+    While thinking is on, Anthropic refuses ``temperature`` (any value) and accepts ``top_p`` only from 0.95 to 1 (the
+    contract has no ``top_k``, which thinking also refuses). Newer models refuse any non-default sampling with or
+    without thinking; that is per-model and stays the upstream's 400. Keyed on the wire, never on a model name.
+    https://platform.claude.com/docs/en/build-with-claude/thinking ("Limits and feature compatibility", "Sampling
+    parameters"); https://platform.claude.com/docs/en/build-with-claude/extended-thinking;
+    https://platform.claude.com/docs/en/build-with-claude/effort
+    """
+    sampling = invocation.get("sampling") or {}
+    if "temperature" in sampling:
+        return "temperature"
+    if "top_p" in sampling and sampling["top_p"] < 0.95:
+        return "top_p"
+    return None
+
+
+def thinking_sampling_message(invocation: Mapping[str, Any]) -> str:
+    """The 422 message when no offering is left because of :func:`thinking_sampling_conflict`."""
+    effort = invocation["reasoning"]["effort"]
+    if thinking_sampling_conflict(invocation) == "temperature":
+        return (
+            f'sampling parameter "temperature" is not supported with reasoning effort "{effort}" '
+            "by any eligible offering of this service"
+        )
+    return (
+        f'sampling parameter "top_p" below 0.95 is not supported with reasoning effort "{effort}" '
+        "by any eligible offering of this service"
+    )
+
+
 @dataclass
 class Candidate:
     offering: Mapping[str, Any]
@@ -63,6 +100,12 @@ def route(service: Mapping[str, Any], invocation: Mapping[str, Any]) -> tuple[li
             "levels", ()
         ):
             reason = "reasoning_unsupported"
+        elif (
+            "reasoning" in invocation
+            and o["reasoning"]["wire"] == THINKING_WIRE
+            and thinking_sampling_conflict(invocation) is not None
+        ):
+            reason = "reasoning_sampling_conflict"
         if not reason and task:
             key = _KIND_METER[task["kind"]]
             units = (limits.get("max_usage") or {}).get(key)

@@ -207,3 +207,65 @@ async def test_services_omit_reasoning_when_an_enabled_offering_has_none(serve):
     async with httpx.AsyncClient(base_url=url, timeout=10) as c:
         listed = (await c.get("/v1/services", headers={"Authorization": "Bearer owner-key"})).json()
     assert "reasoning" not in listed["data"][0]
+
+
+class SamplingMock(MockProvider):
+    """A mock that carries the sampling controls, so the capability filter lets temperature and top_p through, and
+    records which offering each call went to."""
+
+    capabilities = frozenset({"temperature", "top_p"})
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.offerings: list[str] = []
+
+    async def invoke(self, invocation, offering):
+        self.offerings.append(offering["id"])
+        async for event in super().invoke(invocation, offering):
+            yield event
+
+
+def sampled(effort, sampling):
+    raw = copy.deepcopy(DATA["invocation"])
+    if effort:
+        raw["reasoning"] = {"effort": effort}
+    raw["sampling"] = sampling
+    return parse_invocation(raw)
+
+
+async def test_thinking_sampling_limits_exclude_the_anthropic_wire_and_another_offering_serves():
+    mock = SamplingMock()
+    dear = offering(id="b", reasoning={"levels": ["high"], "wire": "openai.reasoning.effort"})
+    dear["price"] = {**dear["price"], "input": "9", "output": "9"}
+    _, router = await router_with([offering(id="a", reasoning=ANTHROPIC), dear], {"ok": mock})
+    for key, inv in [
+        ("k1", sampled("high", {"temperature": 0.2})),
+        ("k2", sampled("high", {"top_p": 0.5})),
+        ("k3", sampled("high", {"top_p": 0.95})),
+        ("k4", sampled(None, {"temperature": 0.2})),
+    ]:
+        assert (await router.infer(OWNER, inv, key))["execution_status"] == "succeeded"
+    assert mock.offerings == ["b", "b", "a", "a"]
+
+
+async def test_thinking_sampling_limits_with_nothing_left_are_422_naming_the_parameter():
+    mock = SamplingMock()
+    store, router = await router_with([offering(reasoning=ANTHROPIC)], {"ok": mock})
+    for key, inv, want in [
+        (
+            "k1",
+            sampled("low", {"temperature": 1, "top_p": 0.5}),
+            'sampling parameter "temperature" is not supported with reasoning effort "low"',
+        ),
+        (
+            "k2",
+            sampled("low", {"top_p": 0.94}),
+            'sampling parameter "top_p" below 0.95 is not supported with reasoning effort "low"',
+        ),
+    ]:
+        with pytest.raises(RouterError) as e:
+            await router.infer(OWNER, inv, key)
+        assert (e.value.code, e.value.status) == ("unsupported_capability", 422)
+        assert (e.value.message or "").startswith(want)
+    assert mock.offerings == []
+    assert [leg.held for leg in await store.balance(OWNER)] == ["0"]

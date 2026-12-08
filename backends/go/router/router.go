@@ -249,6 +249,13 @@ func (r *Router) Infer(ctx context.Context, p contracts.Principal, raw []byte, k
 		return nil, err
 	}
 	if len(candidates) == 0 {
+		// An offering that accepts the effort but not with this sampling says more than one that lacks the effort: the
+		// request goes through once the named parameter is dropped.
+		for _, x := range excluded {
+			if x.Reason == "reasoning_sampling_conflict" {
+				return nil, &contracts.RouterError{Code: "unsupported_capability", Status: 422, Message: contracts.ThinkingSamplingMessage(in)}
+			}
+		}
 		for _, x := range excluded {
 			if x.Reason == "reasoning_unsupported" {
 				return nil, &contracts.RouterError{Code: "unsupported_capability", Status: 422,

@@ -13,7 +13,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use num_bigint::BigInt;
 use num_traits::Zero;
 use serde::{Deserialize, Serialize};
-use super_router_contracts::{parse_utc_millis, Invocation, Offering, RouterError, Service};
+use super_router_contracts::{parse_utc_millis, thinking_sampling_conflict, Invocation, Offering, RouterError, Service, THINKING_WIRE};
 use super_router_pricing::{atoms, bound, charge, valid_unit_name, Price, Usage};
 
 /// An offering that passed every hard limit.
@@ -104,6 +104,9 @@ fn exclusion(service: &Service, input: &Invocation, o: &Offering, now_ms: i64) -
     if let Some(r) = &input.reasoning {
         if !o.reasoning.as_ref().is_some_and(|c| c.accepts(&r.effort)) {
             return Some("reasoning_unsupported");
+        }
+        if o.reasoning.as_ref().is_some_and(|c| c.wire == THINKING_WIRE) && thinking_sampling_conflict(input).is_some() {
+            return Some("reasoning_sampling_conflict");
         }
     }
     if input.response_format.is_some() && !o.has_capability("structured_output") {

@@ -284,3 +284,81 @@ test("reasoning and reasoning_effort are exclusive; reasoning_effort alone still
   );
   assert.deepEqual(seen[0]!.body.reasoning, { effort: "low" });
 });
+
+/** A mock that carries the sampling controls, so the capability filter lets temperature and top_p through. */
+class SamplingMock extends MockProvider {
+  capabilities = { temperature: true, top_p: true };
+}
+
+test("thinking's sampling limits exclude the Anthropic-wire offering, and another offering still serves", async () => {
+  const anthropic = new SamplingMock();
+  const openai = new SamplingMock();
+  const { router } = await routerWith(
+    [
+      { ...anthropicOffering, id: "a", provider: "anthropic" },
+      {
+        ...openaiOffering,
+        id: "o",
+        provider: "openai",
+        price: { ...base.price, input: "9", output: "9" },
+      },
+    ],
+    { anthropic, openai },
+  );
+  const hot = Invocation.parse({
+    ...demoInput,
+    reasoning: { effort: "high" },
+    sampling: { temperature: 0.2 },
+  });
+  const ok = await router.infer(principal, hot, "k1");
+  assert.equal(ok.execution_status, "succeeded");
+  assert.equal(anthropic.calls, 0);
+  assert.equal(openai.calls, 1);
+  // top_p from 0.95 to 1 is allowed with thinking, and the cheaper Anthropic offering is chosen again.
+  const fine = Invocation.parse({
+    ...demoInput,
+    reasoning: { effort: "high" },
+    sampling: { top_p: 0.95 },
+  });
+  await router.infer(principal, fine, "k2");
+  assert.equal(anthropic.calls, 1);
+  // Without an effort the adapter sends no thinking, so temperature is not restricted.
+  await router.infer(
+    principal,
+    Invocation.parse({ ...demoInput, sampling: { temperature: 0.2 } }),
+    "k3",
+  );
+  assert.equal(anthropic.calls, 2);
+});
+
+test("no offering left for thinking's sampling limits is 422 unsupported_capability naming the parameter", async () => {
+  const anthropic = new SamplingMock();
+  const { router, store } = await routerWith(
+    [{ ...anthropicOffering, id: "a", provider: "anthropic" }],
+    { anthropic },
+  );
+  for (const [sampling, name] of [
+    [{ temperature: 1 }, /"temperature"/],
+    [{ top_p: 0.9 }, /"top_p" below 0\.95/],
+  ] as const)
+    await assert.rejects(
+      router.infer(
+        principal,
+        Invocation.parse({
+          ...demoInput,
+          reasoning: { effort: "low" },
+          sampling,
+        }),
+        "k-" + Object.keys(sampling)[0],
+      ),
+      (e) =>
+        e instanceof RouterError &&
+        e.code === "unsupported_capability" &&
+        e.status === 422 &&
+        name.test(e.explanation ?? "") &&
+        /"low"/.test(e.explanation ?? ""),
+    );
+  assert.equal(anthropic.calls, 0);
+  const [leg] = await store.balance(principal);
+  assert.equal(leg!.held, "0");
+});

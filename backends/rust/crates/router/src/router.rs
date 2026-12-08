@@ -368,6 +368,12 @@ impl Router {
         }
         let (candidates, mut excluded) = route_at(&service, &input, (self.clock)())?;
         if candidates.is_empty() {
+            // An offering that accepts the effort but not with this sampling says more than one that lacks the effort:
+            // the request goes through once the named parameter is dropped.
+            if excluded.iter().any(|x| x.reason == "reasoning_sampling_conflict") {
+                let message = super_router_contracts::thinking_sampling_message(&input);
+                return Err(fail("unsupported_capability", 422).with_message(message).into());
+            }
             if let Some(r) = input.reasoning.as_ref().filter(|_| excluded.iter().any(|x| x.reason == "reasoning_unsupported")) {
                 let message = format!("reasoning effort \"{}\" is not supported by any eligible offering of this service", r.effort);
                 return Err(fail("unsupported_capability", 422).with_message(message).into());

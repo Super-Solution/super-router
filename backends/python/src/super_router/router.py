@@ -38,7 +38,7 @@ from .contracts import (
     valid_meters,
 )
 from .pricing import MEDIA_KEYS, RouterError, bound, charge, compile_credit_price
-from .routing import Candidate, route
+from .routing import Candidate, route, thinking_sampling_message
 
 Clock = Callable[[], int]
 """Epoch milliseconds. Stores and the router accept one so tests control time."""
@@ -322,6 +322,10 @@ class Router:
         if inv["limits"]["max_output_tokens"] > service["max_output_tokens"]:
             raise RouterError("unsupported_capability", 422)
         candidates, excluded = route(service, inv)
+        # An offering that accepts the effort but not with this sampling says more than one that lacks the effort: the
+        # request goes through once the named parameter is dropped.
+        if not candidates and any(x["reason"] == "reasoning_sampling_conflict" for x in excluded):
+            raise RouterError("unsupported_capability", 422, message=thinking_sampling_message(inv))
         if not candidates and any(x["reason"] == "reasoning_unsupported" for x in excluded):
             effort = inv["reasoning"]["effort"]
             raise RouterError(

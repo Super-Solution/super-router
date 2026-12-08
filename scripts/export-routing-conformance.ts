@@ -291,6 +291,25 @@ for (let n = 400; n < 480; n++) {
   push(fixed(pool), chat()); // absent: every offering routes, capability or not
   push(fixed([pool[0], pool[2]]), chat("xhigh")); // none left: the router answers 422 unsupported_capability
   push(fixed([{ ...pool[1], region: "eu" }, pool[0]]), chat("xhigh")); // an earlier hard limit wins
+  // Thinking's sampling limits: the Anthropic adapter turns adaptive thinking on with every effort, and thinking
+  // refuses `temperature` and accepts `top_p` only from 0.95 to 1. An offering on that wire is excluded with
+  // `reasoning_sampling_conflict` (after `reasoning_unsupported`); other wires, and requests without an effort, are not.
+  const sampled = (effort: string | undefined, sampling: object) => ({
+    ...chat(effort),
+    sampling,
+  });
+  push(fixed(pool), sampled("high", { temperature: 0.2 })); // r2 excluded, r1 serves
+  push(fixed(pool), sampled("high", { temperature: 0 })); // any temperature, even 0
+  push(fixed(pool), sampled("high", { top_p: 0.5 })); // top_p below 0.95
+  push(fixed(pool), sampled("high", { top_p: 0.95 })); // the lower bound is allowed
+  push(fixed(pool), sampled("high", { top_p: 1 })); // and so is 1
+  push(fixed(pool), sampled("high", { stop: ["END"] })); // stop is not restricted
+  push(fixed(pool), sampled(undefined, { temperature: 0.2 })); // no effort: no thinking, nothing excluded
+  push(fixed(pool), sampled("xhigh", { temperature: 0.2 })); // only r2 had xhigh: none left, 422
+  push(fixed(pool), sampled("minimal", { temperature: 0.2 })); // r4 is on the Gemini wire: not restricted
+  push(fixed([pool[1]]), sampled("low", { temperature: 1.5, top_p: 0.5 })); // none left: 422 naming temperature
+  push(fixed([pool[1]]), sampled("medium", { top_p: 0.94 })); // none left: 422 naming top_p
+  push(fixed([pool[1]]), sampled("minimal", { temperature: 1 })); // a level it lacks wins over sampling
 }
 
 const out = {
