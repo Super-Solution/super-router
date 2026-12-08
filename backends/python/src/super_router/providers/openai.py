@@ -21,6 +21,8 @@ class OpenAIProvider:
 
     # The Responses API has no stop sequences and no seed: a request that asks for them is refused before reserving.
     capabilities = frozenset({"temperature", "top_p", "reasoning_effort", "structured_output"})
+    reasoning_wires = ("openai.reasoning.effort",)
+    """The only reasoning wire this adapter writes; which levels a model accepts is data on the offering."""
 
     def __init__(
         self,
@@ -39,6 +41,8 @@ class OpenAIProvider:
     async def invoke(self, invocation: Mapping[str, Any], offering: Mapping[str, Any]) -> AsyncIterator[ProviderEvent]:
         if invocation["input"].get("task"):
             raise ProviderError(True, False, "unsupported_task")
+        if "reasoning" in invocation and (offering.get("reasoning") or {}).get("wire") != "openai.reasoning.effort":
+            raise ProviderError(True, False, "unsupported_capability")
         key = resolve_key(self._key)
         if not key:
             raise ProviderError(True, False, "credentials_missing")
@@ -53,8 +57,12 @@ class OpenAIProvider:
         for name in ("temperature", "top_p"):
             if name in sampling:
                 body[name] = sampling[name]
+        # reasoning_effort (a capability of this provider) and reasoning (offering data, routed by level) are exclusive
+        # and land on the same field.
         if "reasoning_effort" in invocation:
             body["reasoning"] = {"effort": invocation["reasoning_effort"]}
+        if "reasoning" in invocation:
+            body["reasoning"] = {"effort": invocation["reasoning"]["effort"]}
         if "response_format" in invocation:
             # Always strict: the router promises the schema is enforced. Strict mode only takes schemas that list every
             # property and close additionalProperties; the API refuses others with a 400 (a refused request).

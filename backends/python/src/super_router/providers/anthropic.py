@@ -22,6 +22,8 @@ class AnthropicProvider:
 
     # No seed and no reasoning effort in this contract: a request that asks for them is refused before reserving.
     capabilities = frozenset({"temperature", "top_p", "stop", "structured_output"})
+    reasoning_wires = ("anthropic.output_config.effort",)
+    """The only reasoning wire this adapter writes; which levels a model accepts is data on the offering."""
 
     def __init__(
         self,
@@ -40,6 +42,11 @@ class AnthropicProvider:
     async def invoke(self, invocation: Mapping[str, Any], offering: Mapping[str, Any]) -> AsyncIterator[ProviderEvent]:
         if invocation["input"].get("task"):
             raise ProviderError(True, False, "unsupported_task")
+        if (
+            "reasoning" in invocation
+            and (offering.get("reasoning") or {}).get("wire") != "anthropic.output_config.effort"
+        ):
+            raise ProviderError(True, False, "unsupported_capability")
         key = resolve_key(self._key)
         if not key:
             raise ProviderError(True, False, "credentials_missing")
@@ -61,12 +68,21 @@ class AnthropicProvider:
                 body[name] = sampling[name]
         if "stop" in sampling:
             body["stop_sequences"] = sampling["stop"]
+        # output_config carries both structured output and the reasoning effort, so the two share one object.
+        output_config: dict[str, Any] = {}
         if "response_format" in invocation:
             # The Messages API has no place for the format's name, description or strict flag (a schema is always
             # enforced): only the schema is sent.
-            body["output_config"] = {
-                "format": {"type": "json_schema", "schema": invocation["response_format"]["json_schema"]["schema"]}
+            output_config["format"] = {
+                "type": "json_schema",
+                "schema": invocation["response_format"]["json_schema"]["schema"],
             }
+        if "reasoning" in invocation:
+            # Adaptive thinking with the effort in output_config; budget_tokens is never sent.
+            body["thinking"] = {"type": "adaptive"}
+            output_config["effort"] = invocation["reasoning"]["effort"]
+        if output_config:
+            body["output_config"] = output_config
         # Automatic prompt caching (5 minutes, written at 1.25 times the input price): only when asked for. Absent and
         # "none" send nothing, so nothing is cached and no write is billed. The Anthropic API only: Bedrock refuses it.
         if invocation.get("cache", {}).get("mode") == "auto":

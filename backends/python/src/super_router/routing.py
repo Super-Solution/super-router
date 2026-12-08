@@ -59,6 +59,10 @@ def route(service: Mapping[str, Any], invocation: Mapping[str, Any]) -> tuple[li
             reason = "label_mismatch"
         elif limits["max_output_tokens"] > o["max_output_tokens"]:
             reason = "output_limit"
+        elif "reasoning" in invocation and invocation["reasoning"]["effort"] not in (o.get("reasoning") or {}).get(
+            "levels", ()
+        ):
+            reason = "reasoning_unsupported"
         if not reason and task:
             key = _KIND_METER[task["kind"]]
             units = (limits.get("max_usage") or {}).get(key)

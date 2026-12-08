@@ -23,8 +23,16 @@ _ID = re.compile(r"[a-zA-Z0-9_.:/-]+")
 
 
 class RouterError(Exception):
+    """A stable, client-visible error code with an HTTP status. ``details`` are safe, customer-visible facts;
+    ``message`` is an optional human-readable explanation, sent as ``error.message``."""
+
     def __init__(
-        self, code: str, status: int = 400, retryable: bool = False, details: Mapping[str, Any] | None = None
+        self,
+        code: str,
+        status: int = 400,
+        retryable: bool = False,
+        details: Mapping[str, Any] | None = None,
+        message: str | None = None,
     ) -> None:
         super().__init__(code)
         self.code = code
@@ -32,6 +40,7 @@ class RouterError(Exception):
         self.retryable = retryable
         # Safe, customer-visible facts about the refusal (for example which window and when it resets).
         self.details = details
+        self.message = message
 
 
 def charge(usage: Mapping[str, int], price: Mapping[str, Any]) -> int:
