@@ -64,6 +64,19 @@ Closes two gaps the entry below left open. All four backends, same conformance d
   `unsupported_capability` (the contract has no `unsupported_parameter`) whose `message` names the parameter and the
   effort (`temperature` first when both are sent); it takes precedence over the `reasoning_unsupported` message. The
   contract has no `top_k`. `routing.v1.json` +12 hand-written cases (the Rust copy takes them before its extras).
+- **Forced tool choice with thinking (review follow-up).** The same adapter sends `thinking: {type: "adaptive"}` on
+  every reasoning call, and Anthropic refuses thinking together with a forced tool choice (`tool_choice` `any` or a
+  named tool; only `auto` and `none` are allowed;
+  <https://platform.claude.com/docs/en/build-with-claude/extended-thinking>, "Feature compatibility"), which was an
+  upstream 400 after dispatch. Routing now excludes an offering on the `anthropic.output_config.effort` wire with
+  `reasoning_tool_choice_conflict` when the request has `reasoning` and `tool_choice` is `"required"` or a named tool,
+  right after `reasoning_sampling_conflict`; wire-keyed, so another offering still serves. Nothing left is 422
+  `unsupported_capability` naming the forced tool choice and the effort (after the sampling message, before
+  `reasoning_unsupported`). `routing.v1.json` +11 cases, in the Rust copy as well; Python only has the routing rule
+  (it refuses tools at parsing). The "unserved wire is refused even while the offering is cooling" rule (Go, Rust)
+  has no shared case: the dataplane mock serves every wire, so it is a per-backend test (Go
+  `server/reasoning_test.go`, Rust `server/tests/reasoning.rs`). `docs/generated/openapi.json` now describes the error
+  body (`message`, `details.parameter`) and the `/v1/services` entry with `reasoning.levels`.
 - **Still not covered.** (The per-model rule, newer Claude models refusing non-default sampling even without thinking,
   is now offering data: `rejects`, in the entry above.) Replaying an Anthropic tool-use
   turn with thinking on may need the earlier thinking blocks, which the router does not keep. Nothing was run against

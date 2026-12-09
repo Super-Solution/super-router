@@ -64,7 +64,7 @@ backends/rust
   Gemini `generationConfig.thinkingConfig.thinkingLevel`, merged with the rest of `generationConfig`); a candidate
   whose wire its provider does not write is refused with 422 before anything is reserved. On the Anthropic wire,
   thinking's sampling limits exclude an offering when the request sends `temperature` or a `top_p` below 0.95
-  (`reasoning_sampling_conflict`; none left is 422 naming the parameter). `Offering::rejects` lists sampling controls a
+  (`reasoning_sampling_conflict`; none left is 422 naming the parameter); a forced `tool_choice` (`"required"` or a named tool) is refused with thinking too (`reasoning_tool_choice_conflict`, 422 naming it when none is left). `Offering::rejects` lists sampling controls a
   model refuses outright (`temperature`, `top_p`; `valid_rejects`): a call that sets one skips that offering
   (`parameter_rejected`, with or without an effort), and none left is `422 unsupported_parameter` with
   `details.parameter`, ahead of any `unsupported_capability`. `reasoning` and the older top-level `reasoning_effort` (a provider capability) are

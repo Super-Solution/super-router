@@ -2,6 +2,7 @@ import { CreditRateConfig } from "@supersolutions/super-router-core";
 import { writeFile, mkdir } from "node:fs/promises";
 import {
   z,
+  ReasoningLevel,
   Invocation,
   Service,
   EventSchema,
@@ -38,15 +39,75 @@ const idem = {
   required: true,
   schema: { type: "string", minLength: 1, maxLength: 200 },
 };
+// The error body of every non-2xx answer (docs/API_SPEC.md section 5). `message` appears only when the server has a
+// readable explanation (an unsupported reasoning effort, thinking's sampling and forced tool choice limits, an
+// unsupported_parameter); `details` only with structured facts.
+const errorBody = {
+  type: "object",
+  required: ["error"],
+  properties: {
+    error: {
+      type: "object",
+      required: ["code", "retryable"],
+      properties: {
+        code: { type: "string" },
+        message: { type: "string" },
+        retryable: { type: "boolean" },
+        request_id: { type: "string" },
+        details: {
+          type: "object",
+          description:
+            "Structured facts. unsupported_parameter (422) carries `parameter`, the sampling control no eligible offering accepts; window_limit_reached carries its window.",
+          properties: {
+            parameter: { type: "string", enum: ["temperature", "top_p"] },
+          },
+          additionalProperties: true,
+        },
+      },
+    },
+  },
+};
 const errors = Object.fromEntries(
   [400, 401, 402, 403, 404, 409, 422, 429, 500, 503].map((x) => [
     String(x),
     {
       description:
-        "See error.code; no automatic payer switch or new idempotency key.",
+        x === 422
+          ? "See error.code: unsupported_capability (an effort, a thinking sampling limit or a forced tool choice no eligible offering accepts; error.message says which), unsupported_parameter (error.details.parameter), no_eligible_offering. No automatic payer switch or new idempotency key."
+          : "See error.code; no automatic payer switch or new idempotency key.",
+      content: {
+        "application/json": {
+          schema: { $ref: "#/components/schemas/ErrorResponse" },
+        },
+      },
     },
   ]),
 );
+// One entry of GET /v1/services. `reasoning.levels` is the efforts every enabled offering accepts; it is omitted when
+// some enabled offering has no reasoning capability or the intersection is empty.
+const serviceSummary = {
+  type: "object",
+  required: ["id", "version", "max_output_tokens", "price"],
+  properties: {
+    id: { type: "string" },
+    version: { type: "integer" },
+    tier: { type: "string" },
+    max_output_tokens: { type: "integer" },
+    reasoning: {
+      type: "object",
+      required: ["levels"],
+      properties: {
+        levels: {
+          type: "array",
+          minItems: 1,
+          items: { type: "string", enum: ReasoningLevel.options },
+        },
+      },
+      additionalProperties: false,
+    },
+    price: { type: "object" },
+  },
+};
 const api = {
   openapi: "3.1.0",
   info: {
@@ -58,7 +119,11 @@ const api = {
   security: [{ bearer: [] }],
   components: {
     securitySchemes: { bearer: { type: "http", scheme: "bearer" } },
-    schemas,
+    schemas: {
+      ...schemas,
+      ErrorResponse: errorBody,
+      ServiceSummary: serviceSummary,
+    },
   },
   paths: {
     ...Object.fromEntries(
@@ -163,6 +228,21 @@ const api = {
         responses: {
           "200": {
             description: "Authorized published Service summaries (P1 max 100).",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["data", "next_cursor"],
+                  properties: {
+                    data: {
+                      type: "array",
+                      items: { $ref: "#/components/schemas/ServiceSummary" },
+                    },
+                    next_cursor: { type: ["string", "null"] },
+                  },
+                },
+              },
+            },
           },
           ...errors,
         },

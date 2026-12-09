@@ -1874,6 +1874,98 @@
           "source_kind"
         ],
         "additionalProperties": false
+      },
+      "ErrorResponse": {
+        "type": "object",
+        "required": [
+          "error"
+        ],
+        "properties": {
+          "error": {
+            "type": "object",
+            "required": [
+              "code",
+              "retryable"
+            ],
+            "properties": {
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              },
+              "retryable": {
+                "type": "boolean"
+              },
+              "request_id": {
+                "type": "string"
+              },
+              "details": {
+                "type": "object",
+                "description": "Structured facts. unsupported_parameter (422) carries `parameter`, the sampling control no eligible offering accepts; window_limit_reached carries its window.",
+                "properties": {
+                  "parameter": {
+                    "type": "string",
+                    "enum": [
+                      "temperature",
+                      "top_p"
+                    ]
+                  }
+                },
+                "additionalProperties": true
+              }
+            }
+          }
+        }
+      },
+      "ServiceSummary": {
+        "type": "object",
+        "required": [
+          "id",
+          "version",
+          "max_output_tokens",
+          "price"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "version": {
+            "type": "integer"
+          },
+          "tier": {
+            "type": "string"
+          },
+          "max_output_tokens": {
+            "type": "integer"
+          },
+          "reasoning": {
+            "type": "object",
+            "required": [
+              "levels"
+            ],
+            "properties": {
+              "levels": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "minimal",
+                    "low",
+                    "medium",
+                    "high",
+                    "xhigh"
+                  ]
+                }
+              }
+            },
+            "additionalProperties": false
+          },
+          "price": {
+            "type": "object"
+          }
+        }
       }
     }
   },
@@ -1918,34 +2010,104 @@
             "description": "Hosted checkout or authoritative reconciliation result."
           },
           "400": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "401": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "402": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "403": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "404": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "409": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "422": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code: unsupported_capability (an effort, a thinking sampling limit or a forced tool choice no eligible offering accepts; error.message says which), unsupported_parameter (error.details.parameter), no_eligible_offering. No automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "429": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "500": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "503": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           }
         }
       }
@@ -1996,34 +2158,104 @@
             "description": "Hosted checkout or authoritative reconciliation result."
           },
           "400": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "401": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "402": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "403": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "404": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "409": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "422": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code: unsupported_capability (an effort, a thinking sampling limit or a forced tool choice no eligible offering accepts; error.message says which), unsupported_parameter (error.details.parameter), no_eligible_offering. No automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "429": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "500": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "503": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           }
         }
       }
@@ -2047,34 +2279,104 @@
             "description": "Provider acknowledgement after authoritative lookup and atomic settlement."
           },
           "400": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "401": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "402": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "403": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "404": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "409": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "422": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code: unsupported_capability (an effort, a thinking sampling limit or a forced tool choice no eligible offering accepts; error.message says which), unsupported_parameter (error.details.parameter), no_eligible_offering. No automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "429": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "500": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "503": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           }
         }
       },
@@ -2096,34 +2398,104 @@
             "description": "Provider acknowledgement after authoritative lookup and atomic settlement."
           },
           "400": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "401": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "402": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "403": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "404": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "409": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "422": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code: unsupported_capability (an effort, a thinking sampling limit or a forced tool choice no eligible offering accepts; error.message says which), unsupported_parameter (error.details.parameter), no_eligible_offering. No automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "429": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "500": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "503": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           }
         }
       }
@@ -2161,34 +2533,104 @@
             "description": "Replay: Location points to request status; output not retained."
           },
           "400": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "401": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "402": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "403": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "404": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "409": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "422": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code: unsupported_capability (an effort, a thinking sampling limit or a forced tool choice no eligible offering accepts; error.message says which), unsupported_parameter (error.details.parameter), no_eligible_offering. No automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "429": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "500": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "503": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           }
         }
       }
@@ -2198,37 +2640,132 @@
         "operationId": "listServices",
         "responses": {
           "200": {
-            "description": "Authorized published Service summaries (P1 max 100)."
+            "description": "Authorized published Service summaries (P1 max 100).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "next_cursor"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/ServiceSummary"
+                      }
+                    },
+                    "next_cursor": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
           },
           "400": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "401": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "402": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "403": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "404": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "409": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "422": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code: unsupported_capability (an effort, a thinking sampling limit or a forced tool choice no eligible offering accepts; error.message says which), unsupported_parameter (error.details.parameter), no_eligible_offering. No automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "429": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "500": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "503": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           }
         }
       }
@@ -2251,34 +2788,104 @@
             "description": "Execution and billing states only; no stored answer."
           },
           "400": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "401": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "402": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "403": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "404": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "409": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "422": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code: unsupported_capability (an effort, a thinking sampling limit or a forced tool choice no eligible offering accepts; error.message says which), unsupported_parameter (error.details.parameter), no_eligible_offering. No automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "429": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "500": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "503": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           }
         }
       }
@@ -2311,34 +2918,104 @@
             "description": "Cancellation intent recorded; not confirmation of upstream cancellation."
           },
           "400": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "401": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "402": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "403": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "404": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "409": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "422": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code: unsupported_capability (an effort, a thinking sampling limit or a forced tool choice no eligible offering accepts; error.message says which), unsupported_parameter (error.details.parameter), no_eligible_offering. No automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "429": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "500": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "503": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           }
         }
       }
@@ -2395,34 +3072,104 @@
             "description": "New immutable customer-sale pricing version; platform supply unchanged."
           },
           "400": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "401": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "402": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "403": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "404": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "409": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "422": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code: unsupported_capability (an effort, a thinking sampling limit or a forced tool choice no eligible offering accepts; error.message says which), unsupported_parameter (error.details.parameter), no_eligible_offering. No automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "429": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "500": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "503": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           }
         }
       }
@@ -2457,34 +3204,104 @@
             "description": "Immutable version published; P1 single-step workflow."
           },
           "400": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "401": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "402": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "403": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "404": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "409": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "422": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code: unsupported_capability (an effort, a thinking sampling limit or a forced tool choice no eligible offering accepts; error.message says which), unsupported_parameter (error.details.parameter), no_eligible_offering. No automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "429": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "500": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "503": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           }
         }
       }
@@ -2497,34 +3314,104 @@
             "description": "Bound customer and platform account balances."
           },
           "400": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "401": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "402": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "403": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "404": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "409": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "422": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code: unsupported_capability (an effort, a thinking sampling limit or a forced tool choice no eligible offering accepts; error.message says which), unsupported_parameter (error.details.parameter), no_eligible_offering. No automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "429": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "500": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "503": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           }
         }
       }
@@ -2559,34 +3446,104 @@
             "description": "Eligible scores and excluded reasons. No upstream calls or reservations."
           },
           "400": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "401": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "402": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "403": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "404": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "409": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "422": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code: unsupported_capability (an effort, a thinking sampling limit or a forced tool choice no eligible offering accepts; error.message says which), unsupported_parameter (error.details.parameter), no_eligible_offering. No automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "429": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "500": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "503": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           }
         }
       }
@@ -2624,34 +3581,104 @@
             "description": "Idempotent command; API key token is returned only on initial creation."
           },
           "400": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "401": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "402": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "403": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "404": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "409": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "422": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code: unsupported_capability (an effort, a thinking sampling limit or a forced tool choice no eligible offering accepts; error.message says which), unsupported_parameter (error.details.parameter), no_eligible_offering. No automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "429": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "500": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "503": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           }
         }
       }
@@ -2689,34 +3716,104 @@
             "description": "Idempotent command; API key token is returned only on initial creation."
           },
           "400": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "401": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "402": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "403": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "404": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "409": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "422": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code: unsupported_capability (an effort, a thinking sampling limit or a forced tool choice no eligible offering accepts; error.message says which), unsupported_parameter (error.details.parameter), no_eligible_offering. No automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "429": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "500": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "503": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           }
         }
       }
@@ -2754,34 +3851,104 @@
             "description": "Idempotent command; API key token is returned only on initial creation."
           },
           "400": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "401": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "402": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "403": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "404": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "409": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "422": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code: unsupported_capability (an effort, a thinking sampling limit or a forced tool choice no eligible offering accepts; error.message says which), unsupported_parameter (error.details.parameter), no_eligible_offering. No automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "429": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "500": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "503": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           }
         }
       }
@@ -2819,34 +3986,104 @@
             "description": "Idempotent command; API key token is returned only on initial creation."
           },
           "400": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "401": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "402": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "403": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "404": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "409": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "422": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code: unsupported_capability (an effort, a thinking sampling limit or a forced tool choice no eligible offering accepts; error.message says which), unsupported_parameter (error.details.parameter), no_eligible_offering. No automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "429": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "500": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "503": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           }
         }
       }
@@ -2884,34 +4121,104 @@
             "description": "Idempotent command; API key token is returned only on initial creation."
           },
           "400": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "401": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "402": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "403": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "404": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "409": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "422": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code: unsupported_capability (an effort, a thinking sampling limit or a forced tool choice no eligible offering accepts; error.message says which), unsupported_parameter (error.details.parameter), no_eligible_offering. No automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "429": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "500": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "503": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           }
         }
       }
@@ -2949,34 +4256,104 @@
             "description": "Idempotent command; API key token is returned only on initial creation."
           },
           "400": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "401": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "402": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "403": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "404": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "409": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "422": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code: unsupported_capability (an effort, a thinking sampling limit or a forced tool choice no eligible offering accepts; error.message says which), unsupported_parameter (error.details.parameter), no_eligible_offering. No automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "429": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "500": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "503": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           }
         }
       }
@@ -3012,34 +4389,104 @@
             "description": "Idempotent command; API key token is returned only on initial creation."
           },
           "400": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "401": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "402": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "403": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "404": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "409": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "422": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code: unsupported_capability (an effort, a thinking sampling limit or a forced tool choice no eligible offering accepts; error.message says which), unsupported_parameter (error.details.parameter), no_eligible_offering. No automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "429": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "500": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "503": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           }
         }
       }
@@ -3075,34 +4522,104 @@
             "description": "Idempotent command; API key token is returned only on initial creation."
           },
           "400": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "401": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "402": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "403": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "404": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "409": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "422": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code: unsupported_capability (an effort, a thinking sampling limit or a forced tool choice no eligible offering accepts; error.message says which), unsupported_parameter (error.details.parameter), no_eligible_offering. No automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "429": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "500": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "503": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           }
         }
       }
@@ -3138,34 +4655,104 @@
             "description": "Idempotent command; API key token is returned only on initial creation."
           },
           "400": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "401": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "402": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "403": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "404": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "409": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "422": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code: unsupported_capability (an effort, a thinking sampling limit or a forced tool choice no eligible offering accepts; error.message says which), unsupported_parameter (error.details.parameter), no_eligible_offering. No automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "429": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "500": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "503": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           }
         }
       }
@@ -3211,34 +4798,104 @@
             "description": "Idempotent command; API key token is returned only on initial creation."
           },
           "400": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "401": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "402": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "403": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "404": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "409": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "422": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code: unsupported_capability (an effort, a thinking sampling limit or a forced tool choice no eligible offering accepts; error.message says which), unsupported_parameter (error.details.parameter), no_eligible_offering. No automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "429": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "500": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "503": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           }
         }
       }
@@ -3274,34 +4931,104 @@
             "description": "Idempotent command; API key token is returned only on initial creation."
           },
           "400": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "401": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "402": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "403": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "404": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "409": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "422": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code: unsupported_capability (an effort, a thinking sampling limit or a forced tool choice no eligible offering accepts; error.message says which), unsupported_parameter (error.details.parameter), no_eligible_offering. No automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "429": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "500": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "503": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           }
         },
         "requestBody": {
@@ -3342,34 +5069,104 @@
             "description": "Subscription period, cancellation and scheduled plan."
           },
           "400": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "401": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "402": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "403": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "404": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "409": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "422": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code: unsupported_capability (an effort, a thinking sampling limit or a forced tool choice no eligible offering accepts; error.message says which), unsupported_parameter (error.details.parameter), no_eligible_offering. No automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "429": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "500": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "503": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           }
         }
       }
@@ -3391,34 +5188,104 @@
             "description": "Customer balances with expiry-aware buckets."
           },
           "400": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "401": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "402": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "403": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "404": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "409": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "422": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code: unsupported_capability (an effort, a thinking sampling limit or a forced tool choice no eligible offering accepts; error.message says which), unsupported_parameter (error.details.parameter), no_eligible_offering. No automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "429": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "500": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "503": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           }
         }
       }
@@ -3431,34 +5298,104 @@
             "description": "Only the authenticated customer credit buckets."
           },
           "400": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "401": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "402": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "403": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "404": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "409": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "422": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code: unsupported_capability (an effort, a thinking sampling limit or a forced tool choice no eligible offering accepts; error.message says which), unsupported_parameter (error.details.parameter), no_eligible_offering. No automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "429": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "500": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "503": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           }
         }
       }
@@ -3471,34 +5408,104 @@
             "description": "Session and weekly usage windows of the authenticated customer's subscriptions whose plan enables window limits."
           },
           "400": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "401": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "402": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "403": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "404": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "409": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "422": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code: unsupported_capability (an effort, a thinking sampling limit or a forced tool choice no eligible offering accepts; error.message says which), unsupported_parameter (error.details.parameter), no_eligible_offering. No automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "429": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "500": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "503": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           }
         }
       }
@@ -3520,34 +5527,104 @@
             "description": "The same window usage for one customer (billing:read)."
           },
           "400": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "401": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "402": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "403": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "404": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "409": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "422": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code: unsupported_capability (an effort, a thinking sampling limit or a forced tool choice no eligible offering accepts; error.message says which), unsupported_parameter (error.details.parameter), no_eligible_offering. No automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "429": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "500": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "503": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           }
         }
       }
@@ -3577,34 +5654,104 @@
             "description": "Tenant/environment audit log, limit 1..100, opaque cursor."
           },
           "400": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "401": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "402": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "403": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "404": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "409": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "422": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code: unsupported_capability (an effort, a thinking sampling limit or a forced tool choice no eligible offering accepts; error.message says which), unsupported_parameter (error.details.parameter), no_eligible_offering. No automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "429": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "500": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "503": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           }
         }
       }
@@ -3654,34 +5801,104 @@
             "description": "Committed atomically. outcome is granted, failed, ignored or review_required. HMAC(raw body) required; bearer credentials do not authorize payment."
           },
           "400": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "401": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "402": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "403": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "404": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "409": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "422": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code: unsupported_capability (an effort, a thinking sampling limit or a forced tool choice no eligible offering accepts; error.message says which), unsupported_parameter (error.details.parameter), no_eligible_offering. No automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "429": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "500": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "503": {
-            "description": "See error.code; no automatic payer switch or new idempotency key."
+            "description": "See error.code; no automatic payer switch or new idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           }
         }
       }
