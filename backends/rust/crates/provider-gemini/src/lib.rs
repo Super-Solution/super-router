@@ -297,9 +297,18 @@ fn retry_after_of(response: &reqwest::Response) -> Option<u64> {
     response.headers().get(reqwest::header::RETRY_AFTER).and_then(|v| v.to_str().ok()).and_then(parse_retry_after)
 }
 
+/// The only reasoning wire this adapter writes: `generationConfig.thinkingConfig.thinkingLevel`, set to the requested
+/// effort unchanged. Which levels a model accepts is data on the offering (levels differ by model), so there is no
+/// per-model mapping here, and `thinkingBudget` is never sent (the API refuses it beside `thinkingLevel` with a 400).
+/// <https://ai.google.dev/gemini-api/docs/thinking> (generateContent: `"generationConfig": {"thinkingConfig":
+/// {"thinkingLevel": "low"}}`); <https://ai.google.dev/api/generate-content> (`GenerationConfig.thinkingConfig`,
+/// `ThinkingConfig.thinkingLevel`).
+const WIRE: &str = "gemini.thinking_level";
+
 impl Provider for Gemini {
     fn capabilities(&self) -> ProviderCapabilities {
-        // No seed (the API's is a 32-bit integer; the contract's is wider) and no reasoning effort (its thinking controls differ by model).
+        // No seed (the API's is a 32-bit integer; the contract's is wider) and no top-level `reasoning_effort`: an effort
+        // reaches it as `reasoning.effort` on an offering whose wire it serves.
         ProviderCapabilities {
             tools: true,
             images: true,
@@ -311,9 +320,16 @@ impl Provider for Gemini {
         }
     }
 
+    /// The only reasoning wire this adapter writes; which levels a model accepts is data on the offering.
+    fn reasoning_wires(&self) -> &'static [&'static str] {
+        &[WIRE]
+    }
+
     fn invoke(&self, input: &Invocation, offering: &Offering) -> ProviderStream {
         let this = self.clone();
         let is_task = input.input.task.is_some();
+        let unserved_wire = input.reasoning.is_some() && offering.reasoning.as_ref().is_none_or(|r| r.wire != WIRE);
+        let effort = input.reasoning.as_ref().map(|r| r.effort.clone());
         let system: Vec<&str> = input.input.messages.iter().filter(|m| m.role == "system").map(|m| m.content.as_str()).collect();
         let system = system.join("\n");
         let contents = tools::contents(&input.input.messages);
@@ -329,6 +345,9 @@ impl Provider for Gemini {
         Box::pin(try_stream! {
             if is_task {
                 Err(perr(true, false, "unsupported_task"))?;
+            }
+            if unserved_wire {
+                Err(perr(true, false, "unsupported_capability"))?;
             }
             let key = (this.key)();
             if key.is_empty() {
@@ -365,6 +384,10 @@ impl Provider for Gemini {
                 if let Some(stop) = &s.stop {
                     config["stopSequences"] = json!(stop);
                 }
+            }
+            // The effort joins whatever else generationConfig carries (structured output, sampling): one object, merged.
+            if let Some(effort) = &effort {
+                config["thinkingConfig"] = json!({ "thinkingLevel": effort });
             }
             body.insert("generationConfig".into(), config);
             let url = format!("{}{}/models/{model}:streamGenerateContent?alt=sse", this.base, this.prefix);

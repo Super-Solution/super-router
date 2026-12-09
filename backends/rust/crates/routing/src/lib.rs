@@ -13,8 +13,13 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use num_bigint::BigInt;
 use num_traits::Zero;
 use serde::{Deserialize, Serialize};
-use super_router_contracts::{parse_utc_millis, Invocation, Offering, RouterError, Service};
+use super_router_contracts::{
+    forces_tool_choice, parse_utc_millis, thinking_sampling_conflict, Invocation, Offering, RouterError, Service, THINKING_WIRE,
+};
 use super_router_pricing::{atoms, bound, charge, valid_unit_name, Price, Usage};
+
+/// The exclusion reason of an offering that refuses a sampling control the call sets.
+pub const PARAMETER_REJECTED: &str = "parameter_rejected";
 
 /// An offering that passed every hard limit.
 #[derive(Debug, Clone, PartialEq)]
@@ -100,6 +105,23 @@ fn exclusion(service: &Service, input: &Invocation, o: &Offering, now_ms: i64) -
     }
     if input.limits.max_output_tokens > o.max_output_tokens {
         return Some("output_limit");
+    }
+    if let Some(r) = &input.reasoning {
+        if !o.reasoning.as_ref().is_some_and(|c| c.accepts(&r.effort)) {
+            return Some("reasoning_unsupported");
+        }
+    }
+    if o.rejected_param(input.sampling.as_ref()).is_some() {
+        return Some(PARAMETER_REJECTED);
+    }
+    if input.reasoning.is_some()
+        && o.reasoning.as_ref().is_some_and(|c| c.wire == THINKING_WIRE)
+        && thinking_sampling_conflict(input).is_some()
+    {
+        return Some("reasoning_sampling_conflict");
+    }
+    if input.reasoning.is_some() && o.reasoning.as_ref().is_some_and(|c| c.wire == THINKING_WIRE) && forces_tool_choice(input) {
+        return Some("reasoning_tool_choice_conflict");
     }
     if input.response_format.is_some() && !o.has_capability("structured_output") {
         return Some("structured_output_unsupported");

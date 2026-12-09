@@ -21,7 +21,7 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Any, Protocol
 
-from .contracts import Json, Principal, StreamEvent, parse_invocation, parse_service
+from .contracts import REASONING_LEVELS, Json, Principal, StreamEvent, parse_invocation, parse_service
 from .pricing import RouterError
 from .router import DataStore, Router, publish_credit_rate_version
 from .routing import route
@@ -152,6 +152,16 @@ class _Exchange:
         await self.write(raw, False)
 
 
+def _service_reasoning(service: Json) -> Json:
+    """The reasoning levels every enabled offering accepts, in effort order. Omitted when the service has no enabled
+    offering, an enabled offering has no reasoning capability, or no level is shared."""
+    enabled = [o for o in service["offerings"] if o["enabled"]]
+    if not enabled or any("reasoning" not in o for o in enabled):
+        return {}
+    levels = [e for e in REASONING_LEVELS if all(e in o["reasoning"]["levels"] for o in enabled)]
+    return {"reasoning": {"levels": levels}} if levels else {}
+
+
 def _dumps(value: Any) -> str:
     return json.dumps(value, separators=(",", ":"), ensure_ascii=False)
 
@@ -245,6 +255,8 @@ def create_app(
         if error.status >= 500:
             log.error("request failed code=%s request_id=%s", error.code, request_id, exc_info=exc)
         body: Json = {"code": error.code, "retryable": error.retryable}
+        if error.message is not None:
+            body["message"] = error.message
         if request_id:
             body["request_id"] = request_id
         if error.details:
@@ -274,6 +286,7 @@ def create_app(
                     "version": s["version"],
                     **({"tier": s["tier"]} if s.get("tier") else {}),
                     "max_output_tokens": s["max_output_tokens"],
+                    **_service_reasoning(s),
                     "price": s["price"],
                 }
                 for s in await store.list_services(p)

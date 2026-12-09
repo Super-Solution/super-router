@@ -56,6 +56,20 @@ backends/rust
   candidate is cooling; off by default (`conformance/health.v1.json`, Rust and Go only). `ProviderCapabilities::structured_output` says
   whether a provider writes a `response_format` schema; a provider that ends an answer by content policy emits
   completion `filtered` and the result's `finish_reason` is `content_filter`. The health book is Rust and Go only.
+- **Reasoning effort is offering data.** `Invocation::reasoning` (`{effort}`, one of `REASONING_LEVELS`: `minimal` to
+  `xhigh`) routes only to offerings whose `Offering::reasoning` (`{levels, default?, wire}`) lists the effort; the
+  others are excluded as `reasoning_unsupported`, and none left is `422 unsupported_capability` with an `error.message`
+  naming the effort. `Provider::reasoning_wires` says which `wire` an adapter writes (OpenAI `reasoning.effort`;
+  Anthropic adaptive thinking plus `output_config.effort`, in the same `output_config` as structured output's `format`);
+  Gemini `generationConfig.thinkingConfig.thinkingLevel`, merged with the rest of `generationConfig`); a candidate
+  whose wire its provider does not write is refused with 422 before anything is reserved. On the Anthropic wire,
+  thinking's sampling limits exclude an offering when the request sends `temperature` or a `top_p` below 0.95
+  (`reasoning_sampling_conflict`; none left is 422 naming the parameter); a forced `tool_choice` (`"required"` or a named tool) is refused with thinking too (`reasoning_tool_choice_conflict`, 422 naming it when none is left). `Offering::rejects` lists sampling controls a
+  model refuses outright (`temperature`, `top_p`; `valid_rejects`): a call that sets one skips that offering
+  (`parameter_rejected`, with or without an effort), and none left is `422 unsupported_parameter` with
+  `details.parameter`, ahead of any `unsupported_capability`. `reasoning` and the older top-level `reasoning_effort` (a provider capability) are
+  exclusive. `GET /v1/services` lists the levels every enabled offering shares. Same data as the other backends
+  (`conformance/contracts`, `routing`, `dataplane` and `tools`).
 - **Exposure.** `ADDR` defaults to `127.0.0.1:3410`, and the binary has no TLS and no limit on how long a client may
   take to send its request head: a connection that sends half a header stays open. The Go port closes it after 10 s,
   the TypeScript server (Node's default) after about 90 s. To serve anything beyond localhost, put a reverse proxy

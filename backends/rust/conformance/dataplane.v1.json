@@ -395,6 +395,86 @@
     "per": 1
    }
   },
+  "chat_reasoning": {
+   "id": "chat",
+   "version": 1,
+   "mode": "tier",
+   "tier": "chat/low",
+   "regions": [
+    "test"
+   ],
+   "required_labels": [],
+   "price": {
+    "asset": "credit:demo",
+    "input": "2",
+    "cached": "1",
+    "cache_write": "2",
+    "output": "3",
+    "per": 1
+   },
+   "max_attempts": 2,
+   "max_provider_cost": "10000",
+   "max_output_tokens": 128,
+   "weights": {
+    "cost": 1,
+    "latency": 0,
+    "reliability": 0,
+    "quality": 0
+   },
+   "cost_scale": "10000",
+   "latency_scale_ms": 1000,
+   "offerings": [
+    {
+     "id": "a",
+     "provider": "bad",
+     "model": "mock-model",
+     "upstream_model": "mock-model",
+     "region": "test",
+     "labels": [],
+     "enabled": true,
+     "source": "byok",
+     "max_input_tokens": 1024,
+     "max_output_tokens": 128,
+     "price": {
+      "asset": "USD",
+      "input": "1",
+      "cached": "1",
+      "cache_write": "1",
+      "output": "1",
+      "per": 1
+     }
+    },
+    {
+     "id": "b",
+     "provider": "ok",
+     "model": "mock-model",
+     "upstream_model": "mock-model",
+     "region": "test",
+     "labels": [],
+     "enabled": true,
+     "source": "byok",
+     "max_input_tokens": 1024,
+     "max_output_tokens": 128,
+     "price": {
+      "asset": "USD",
+      "input": "1",
+      "cached": "1",
+      "cache_write": "1",
+      "output": "1",
+      "per": 1
+     },
+     "reasoning": {
+      "levels": [
+       "low",
+       "medium",
+       "high"
+      ],
+      "default": "medium",
+      "wire": "openai.reasoning.effort"
+     }
+    }
+   ]
+  },
   "chat_downgrade": {
    "id": "chat",
    "version": 1,
@@ -2158,6 +2238,147 @@
      "op": "provider_calls",
      "provider": "ok",
      "expect": 1
+    }
+   ]
+  },
+  {
+   "name": "a reasoning effort routes only to offerings that accept it",
+   "steps": [
+    {
+     "op": "publish",
+     "service": "chat_reasoning"
+    },
+    {
+     "op": "grant",
+     "kind": "customer_sale",
+     "asset": "credit:demo",
+     "amount": "100000",
+     "source": "g1"
+    },
+    {
+     "op": "infer",
+     "input": {
+      "reasoning": {
+       "effort": "high"
+      }
+     },
+     "expect": {
+      "execution_status": "succeeded",
+      "billing_status": "settled"
+     }
+    },
+    {
+     "op": "provider_calls",
+     "provider": "bad",
+     "expect": 0
+    },
+    {
+     "op": "provider_calls",
+     "provider": "ok",
+     "expect": 1
+    },
+    {
+     "op": "infer",
+     "input": {
+      "reasoning": {
+       "effort": "low"
+      }
+     },
+     "expect": {
+      "execution_status": "succeeded",
+      "billing_status": "settled"
+     }
+    },
+    {
+     "op": "provider_calls",
+     "provider": "bad",
+     "expect": 0
+    },
+    {
+     "op": "infer",
+     "expect": {
+      "execution_status": "succeeded",
+      "billing_status": "settled"
+     }
+    },
+    {
+     "op": "provider_calls",
+     "provider": "bad",
+     "expect": 1
+    },
+    {
+     "op": "provider_calls",
+     "provider": "ok",
+     "expect": 3
+    }
+   ]
+  },
+  {
+   "name": "an effort no offering accepts is refused with 422 before any reservation",
+   "steps": [
+    {
+     "op": "publish",
+     "service": "chat_reasoning"
+    },
+    {
+     "op": "grant",
+     "kind": "customer_sale",
+     "asset": "credit:demo",
+     "amount": "100000",
+     "source": "g1"
+    },
+    {
+     "op": "infer",
+     "input": {
+      "reasoning": {
+       "effort": "xhigh"
+      }
+     },
+     "error": {
+      "code": "unsupported_capability",
+      "status": 422
+     }
+    },
+    {
+     "op": "publish",
+     "service": "chat",
+     "patch": {
+      "version": 2
+     }
+    },
+    {
+     "op": "infer",
+     "input": {
+      "reasoning": {
+       "effort": "low"
+      }
+     },
+     "error": {
+      "code": "unsupported_capability",
+      "status": 422
+     }
+    },
+    {
+     "op": "provider_calls",
+     "provider": "ok",
+     "expect": 0
+    },
+    {
+     "op": "provider_calls",
+     "provider": "bad",
+     "expect": 0
+    },
+    {
+     "op": "balance",
+     "expect": [
+      {
+       "kind": "customer_sale",
+       "asset": "credit:demo",
+       "balance": "100000",
+       "held": "0",
+       "available": "100000"
+      }
+     ]
     }
    ]
   },

@@ -80,6 +80,48 @@ service("long output service and offering", (s) => {
   s.max_output_tokens = 131072;
   o(s).max_output_tokens = 131072;
 });
+service("offering reasoning with default", (s) => {
+  o(s).reasoning = {
+    levels: ["low", "medium", "high"],
+    default: "medium",
+    wire: "openai.reasoning.effort",
+  };
+});
+service("offering reasoning without default", (s) => {
+  o(s).reasoning = {
+    levels: ["xhigh", "minimal"],
+    wire: "anthropic.output_config.effort",
+  };
+});
+service("offering reasoning every wire", (s) => {
+  const wires = [
+    "openai.reasoning.effort",
+    "anthropic.output_config.effort",
+    "openai_chat.reasoning_effort",
+    "gemini.thinking_level",
+  ];
+  s.offerings = wires.map((wire, i) => ({
+    ...clone(o(s)),
+    id: "r" + i,
+    reasoning: { levels: ["low"], wire },
+  }));
+});
+service("offering rejects temperature", (s) => {
+  o(s).rejects = ["temperature"];
+});
+service("offering rejects both sampling controls", (s) => {
+  o(s).rejects = ["top_p", "temperature"];
+});
+service("offering rejects nothing", (s) => {
+  o(s).rejects = [];
+});
+service("offering rejects beside reasoning", (s) => {
+  o(s).reasoning = {
+    levels: ["low", "high"],
+    wire: "anthropic.output_config.effort",
+  };
+  o(s).rejects = ["temperature", "top_p"];
+});
 const serviceMutations: Record<string, (s: Json) => unknown> = {
   "unknown top-level key": (s: Json) => (s.extra = 1),
   "missing id": (s: Json) => delete s.id,
@@ -153,6 +195,42 @@ const serviceMutations: Record<string, (s: Json) => unknown> = {
   "offering max usage unknown meter": (s: Json) =>
     (o(s).max_usage = { pixels: 1 }),
   "offering max usage negative": (s: Json) => (o(s).max_usage = { images: -1 }),
+  "reasoning empty levels": (s: Json) =>
+    (o(s).reasoning = { levels: [], wire: "openai.reasoning.effort" }),
+  "reasoning duplicate level": (s: Json) =>
+    (o(s).reasoning = {
+      levels: ["low", "low"],
+      wire: "openai.reasoning.effort",
+    }),
+  "reasoning unknown level": (s: Json) =>
+    (o(s).reasoning = { levels: ["max"], wire: "openai.reasoning.effort" }),
+  "reasoning default not in levels": (s: Json) =>
+    (o(s).reasoning = {
+      levels: ["low"],
+      default: "high",
+      wire: "openai.reasoning.effort",
+    }),
+  "reasoning unknown wire": (s: Json) =>
+    (o(s).reasoning = { levels: ["low"], wire: "openai.reasoning" }),
+  "reasoning missing wire": (s: Json) => (o(s).reasoning = { levels: ["low"] }),
+  "reasoning extra key": (s: Json) =>
+    (o(s).reasoning = {
+      levels: ["low"],
+      wire: "openai.reasoning.effort",
+      budget_tokens: 1024,
+    }),
+  "reasoning null": (s: Json) => (o(s).reasoning = null),
+  "reasoning levels not an array": (s: Json) =>
+    (o(s).reasoning = { levels: "low", wire: "openai.reasoning.effort" }),
+  "rejects duplicate": (s: Json) =>
+    (o(s).rejects = ["temperature", "temperature"]),
+  "rejects unknown parameter": (s: Json) => (o(s).rejects = ["top_k"]),
+  "rejects a control that is not sampling": (s: Json) =>
+    (o(s).rejects = ["stop"]),
+  "rejects uppercase": (s: Json) => (o(s).rejects = ["TEMPERATURE"]),
+  "rejects as string": (s: Json) => (o(s).rejects = "temperature"),
+  "rejects null": (s: Json) => (o(s).rejects = null),
+  "rejects not strings": (s: Json) => (o(s).rejects = [1]),
 };
 for (const [name, edit] of Object.entries(serviceMutations))
   service(name, edit);
@@ -256,6 +334,8 @@ invocation("content 32000 UTF-16 units", (i) => {
 invocation("content 16000 emoji (32000 units)", (i) => {
   i.input.messages = [{ role: "user", content: "😀".repeat(16000) }];
 });
+for (const effort of ["minimal", "low", "medium", "high", "xhigh"])
+  invocation("reasoning " + effort, (i) => (i.reasoning = { effort }));
 const schemaOf = (): Json => ({
   type: "object",
   properties: { answer: { type: ["string", "null"], default: null } },
@@ -372,6 +452,18 @@ const invocationMutations: Record<string, (s: Json) => unknown> = {
   "max usage negative": (i: Json) => (i.limits.max_usage = { images: -1 }),
   "stream as string": (i: Json) => (i.stream = "yes"),
   "stream null": (i: Json) => (i.stream = null),
+  "reasoning unknown effort": (i: Json) => (i.reasoning = { effort: "max" }),
+  "reasoning effort uppercase": (i: Json) => (i.reasoning = { effort: "HIGH" }),
+  "reasoning missing effort": (i: Json) => (i.reasoning = {}),
+  "reasoning extra key": (i: Json) =>
+    (i.reasoning = { effort: "low", budget_tokens: 1024 }),
+  "reasoning null": (i: Json) => (i.reasoning = null),
+  "reasoning as string": (i: Json) => (i.reasoning = "high"),
+  "reasoning with reasoning_effort": (i: Json) => {
+    i.reasoning = { effort: "high" };
+    i.reasoning_effort = "high";
+  },
+  "reasoning_effort xhigh": (i: Json) => (i.reasoning_effort = "xhigh"),
 };
 for (const [name, edit] of Object.entries(invocationMutations))
   invocation(name, edit);

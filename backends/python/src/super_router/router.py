@@ -21,6 +21,7 @@ from typing import Any, Protocol
 
 from .contracts import (
     KIND_METER,
+    REASONING_WIRES,
     Delta,
     Done,
     Json,
@@ -33,10 +34,11 @@ from .contracts import (
     canonical,
     invocation_needs,
     parse_invocation,
+    serves,
     valid_meters,
 )
 from .pricing import MEDIA_KEYS, RouterError, bound, charge, compile_credit_price
-from .routing import Candidate, route
+from .routing import Candidate, rejected_param, route, thinking_sampling_message, thinking_tool_choice_message
 
 Clock = Callable[[], int]
 """Epoch milliseconds. Stores and the router accept one so tests control time."""
@@ -320,6 +322,38 @@ class Router:
         if inv["limits"]["max_output_tokens"] > service["max_output_tokens"]:
             raise RouterError("unsupported_capability", 422)
         candidates, excluded = route(service, inv)
+        # An offering refused for a sampling control passed every check before it, the effort included: the control is
+        # what stands in the way, so it is named (unsupported_parameter, ahead of every unsupported_capability).
+        rejected = next(
+            (
+                p
+                for x in excluded
+                if not candidates and x["reason"] == "parameter_rejected"
+                for o in service["offerings"]
+                if o["id"] == x["id"] and (p := rejected_param(o, inv)) is not None
+            ),
+            None,
+        )
+        if rejected is not None:
+            raise RouterError(
+                "unsupported_parameter",
+                422,
+                details={"parameter": rejected},
+                message=f'sampling parameter "{rejected}" is not accepted by any eligible offering of this service',
+            )
+        # An offering that accepts the effort but not with this sampling says more than one that lacks the effort: the
+        # request goes through once the named parameter is dropped.
+        if not candidates and any(x["reason"] == "reasoning_sampling_conflict" for x in excluded):
+            raise RouterError("unsupported_capability", 422, message=thinking_sampling_message(inv))
+        if not candidates and any(x["reason"] == "reasoning_tool_choice_conflict" for x in excluded):
+            raise RouterError("unsupported_capability", 422, message=thinking_tool_choice_message(inv))
+        if not candidates and any(x["reason"] == "reasoning_unsupported" for x in excluded):
+            effort = inv["reasoning"]["effort"]
+            raise RouterError(
+                "unsupported_capability",
+                422,
+                message=f'reasoning effort "{effort}" is not supported by any eligible offering of this service',
+            )
         if not candidates:
             raise RouterError("no_eligible_offering", 422)
         if any(c.offering["provider"] not in self.providers for c in candidates):
@@ -334,6 +368,16 @@ class Router:
                 excluded.append({"id": c.offering["id"], "reason": "capability_unsupported"})
         if not capable:
             raise RouterError("unsupported_capability", 422)
+        if "reasoning" in inv:
+            for c in capable:
+                o = c.offering
+                if not serves(self.providers[o["provider"]], o["reasoning"]["wire"]):
+                    raise RouterError(
+                        "unsupported_capability",
+                        422,
+                        message=f'reasoning wire "{o["reasoning"]["wire"]}" of offering {o["id"]} '
+                        f"is not served by provider {o['provider']}",
+                    )
         candidates = capable
         max_input = max(c.offering["max_input_tokens"] for c in candidates)
         legs = await self.store.accounts(principal, service)
@@ -612,6 +656,9 @@ def _check_usage(inv: Json, usage: Json, completion: str) -> str:
 class MockProvider:
     """A deterministic provider for tests and local runs. ``behavior`` is "success", "reject" (a definitive,
     retryable rejection), "unknown" (outcome lost before any output) or "partial" (output, then loss)."""
+
+    reasoning_wires = REASONING_WIRES
+    """The mock stands in for any adapter, so it accepts every wire and ignores the effort."""
 
     def __init__(self, behavior: str = "success", delay: float = 0.0) -> None:
         self.behavior = behavior

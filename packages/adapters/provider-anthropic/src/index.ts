@@ -94,7 +94,10 @@ function toolFields(input: Invocation["input"]) {
         }),
   };
 }
-/** Messages API sampling fields. It has no seed and no reasoning effort in this contract, so those are refused before reserving. */
+/**
+ * Messages API sampling fields. It has no seed and no top-level `reasoning_effort`, so those are refused before
+ * reserving; an effort reaches it as `reasoning.effort` on an offering whose wire it serves (`outputConfig`).
+ */
 function sampling(input: Invocation) {
   return {
     ...(input.sampling?.temperature === undefined
@@ -119,15 +122,25 @@ function caching(input: Invocation) {
     : {};
 }
 /**
- * Structured output in the Messages API: `output_config.format` with the schema. The API has no place for the format's
- * name, description or strict flag (a schema is always enforced), so only the schema is sent. A refusal
- * (`stop_reason: "refusal"`) or an output cut by `max_tokens` need not match the schema: the caller validates the text.
+ * `output_config` carries both structured output (`format`, the schema only: the API has no place for the format's
+ * name, description or strict flag, and a schema is always enforced) and the reasoning effort (`effort`), so the two
+ * share one object. A refusal (`stop_reason: "refusal"`) or an output cut by `max_tokens` need not match the schema: the
+ * caller validates the text.
  */
-function structured(input: Invocation) {
+function outputConfig(input: Invocation) {
   const f = input.response_format?.json_schema;
-  return f
-    ? { output_config: { format: { type: "json_schema", schema: f.schema } } }
-    : {};
+  const effort = input.reasoning?.effort;
+  if (!f && !effort) return {};
+  return {
+    output_config: {
+      ...(f ? { format: { type: "json_schema", schema: f.schema } } : {}),
+      ...(effort ? { effort } : {}),
+    },
+  };
+}
+/** A reasoning effort turns on adaptive thinking; `budget_tokens` is never sent. */
+function thinking(input: Invocation) {
+  return input.reasoning ? { thinking: { type: "adaptive" } } : {};
 }
 export class AnthropicProvider implements Provider {
   capabilities = {
@@ -138,6 +151,8 @@ export class AnthropicProvider implements Provider {
     top_p: true,
     stop: true,
   };
+  /** The only reasoning wire this adapter writes; which levels a model accepts is data on the offering. */
+  readonly reasoningWires = ["anthropic.output_config.effort"] as const;
   constructor(
     private key: () => string,
     private transport: typeof fetch = fetch,
@@ -145,6 +160,11 @@ export class AnthropicProvider implements Provider {
   async *invoke(input: Invocation, offering: Offering, signal: AbortSignal) {
     if (input.input.task)
       throw new ProviderError(true, false, "unsupported_task");
+    if (
+      input.reasoning &&
+      offering.reasoning?.wire !== "anthropic.output_config.effort"
+    )
+      throw new ProviderError(true, false, "unsupported_capability");
     const key = this.key();
     if (!key) throw new ProviderError(true, false, "credentials_missing");
     const messages = toAnthropicMessages(input.input.messages);
@@ -174,7 +194,8 @@ export class AnthropicProvider implements Provider {
           ...toolFields(input.input),
           ...sampling(input),
           ...caching(input),
-          ...structured(input),
+          ...thinking(input),
+          ...outputConfig(input),
           stream: true,
         }),
       });

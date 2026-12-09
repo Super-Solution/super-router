@@ -200,6 +200,9 @@ async fn refusal(response: reqwest::Response) -> ProviderError {
     contracts_refusal(status, retry_after.as_deref(), &body)
 }
 
+/// The reasoning wire this adapter writes: the Responses API's `reasoning.effort`.
+const WIRE: &str = "openai.reasoning.effort";
+
 impl Provider for OpenAi {
     fn capabilities(&self) -> ProviderCapabilities {
         // The Responses API has no stop sequences and no seed: a request that asks for them is refused before reserving.
@@ -214,9 +217,15 @@ impl Provider for OpenAi {
         }
     }
 
+    /// The only reasoning wire this adapter writes; which levels a model accepts is data on the offering.
+    fn reasoning_wires(&self) -> &'static [&'static str] {
+        &[WIRE]
+    }
+
     fn invoke(&self, input: &Invocation, offering: &Offering) -> ProviderStream {
         let this = self.clone();
         let is_task = input.input.task.is_some();
+        let unserved_wire = input.reasoning.is_some() && offering.reasoning.as_ref().is_none_or(|r| r.wire != WIRE);
         let mut body = serde_json::Map::new();
         body.insert("input".into(), Value::Array(tools::input(&input.input.messages)));
         tools::tool_fields(&mut body, &input.input);
@@ -226,7 +235,9 @@ impl Provider for OpenAi {
         if let Some(p) = input.sampling.as_ref().and_then(|s| s.top_p) {
             body.insert("top_p".into(), json!(p));
         }
-        if let Some(effort) = &input.reasoning_effort {
+        // `reasoning_effort` (a capability of this provider) and `reasoning` (offering data, routed by level) are
+        // exclusive and land on the same field.
+        if let Some(effort) = input.reasoning_effort.as_ref().or(input.reasoning.as_ref().map(|r| &r.effort)) {
             body.insert("reasoning".into(), json!({ "effort": effort }));
         }
         if let Some(format) = &input.response_format {
@@ -246,6 +257,9 @@ impl Provider for OpenAi {
         Box::pin(try_stream! {
             if is_task {
                 Err(perr(true, false, "unsupported_task"))?;
+            }
+            if unserved_wire {
+                Err(perr(true, false, "unsupported_capability"))?;
             }
             let key = (this.key)();
             if key.is_empty() {

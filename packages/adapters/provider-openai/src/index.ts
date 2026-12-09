@@ -102,6 +102,9 @@ function toolFields(input: Invocation["input"]) {
  * that asks for them is refused before reserving (`capabilities`), never sent without them.
  */
 function sampling(input: Invocation) {
+  // `reasoning_effort` (a capability of this provider) and `reasoning.effort` (offering data, routed by level) are
+  // exclusive and land on the same field.
+  const effort = input.reasoning?.effort ?? input.reasoning_effort;
   return {
     ...(input.sampling?.temperature === undefined
       ? {}
@@ -109,9 +112,7 @@ function sampling(input: Invocation) {
     ...(input.sampling?.top_p === undefined
       ? {}
       : { top_p: input.sampling.top_p }),
-    ...(input.reasoning_effort === undefined
-      ? {}
-      : { reasoning: { effort: input.reasoning_effort } }),
+    ...(effort === undefined ? {} : { reasoning: { effort } }),
   };
 }
 /**
@@ -144,6 +145,8 @@ export class OpenAIProvider implements Provider {
     top_p: true,
     reasoning_effort: true,
   };
+  /** The only reasoning wire this adapter writes; which levels a model accepts is data on the offering. */
+  readonly reasoningWires = ["openai.reasoning.effort"] as const;
   constructor(
     private key: () => string,
     private transport: typeof fetch = fetch,
@@ -151,6 +154,11 @@ export class OpenAIProvider implements Provider {
   async *invoke(input: Invocation, offering: Offering, signal: AbortSignal) {
     if (input.input.task)
       throw new ProviderError(true, false, "unsupported_task");
+    if (
+      input.reasoning &&
+      offering.reasoning?.wire !== "openai.reasoning.effort"
+    )
+      throw new ProviderError(true, false, "unsupported_capability");
     const key = this.key();
     if (!key) throw new ProviderError(true, false, "credentials_missing");
     let response: Response;

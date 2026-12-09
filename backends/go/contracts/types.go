@@ -8,6 +8,7 @@ package contracts
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 
 	"github.com/Super-Solution/super-router/backends/go/pricing"
 )
@@ -174,6 +175,108 @@ func (m *MeterLimits) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
+// ReasoningLevels lists the levels of Invocation.Reasoning.Effort in order, from least to most. Wider than
+// ReasoningEffort (low, medium or high), which stays as it was.
+var ReasoningLevels = []string{"minimal", "low", "medium", "high", "xhigh"}
+
+// ReasoningWires lists where an adapter may write the effort on a vendor's wire.
+var ReasoningWires = []string{
+	"openai.reasoning.effort",
+	"anthropic.output_config.effort",
+	"openai_chat.reasoning_effort",
+	"gemini.thinking_level",
+}
+
+// ReasoningCapability says which reasoning efforts an offering accepts, the upstream default when none is
+// sent, and where the adapter writes the effort. It is data on the offering, never derived from a model name.
+type ReasoningCapability struct {
+	Levels  []string `json:"levels"`
+	Default *string  `json:"default,omitempty"`
+	Wire    string   `json:"wire"`
+}
+
+// Accepts reports whether the capability lists an effort.
+func (r *ReasoningCapability) Accepts(effort string) bool {
+	return r != nil && contains(r.Levels, effort)
+}
+
+// SamplingParams lists the sampling controls an offering may refuse (Offering.Rejects).
+var SamplingParams = []string{"temperature", "top_p"}
+
+// RejectedParam names the first sampling control the call sets that the offering refuses (Rejects, in its order), or
+// "". It applies with or without Reasoning: the offering data says the model refuses the control outright.
+func (o *Offering) RejectedParam(in Invocation) string {
+	if o.Rejects == nil || in.Sampling == nil {
+		return ""
+	}
+	for _, p := range *o.Rejects {
+		if p == "temperature" && in.Sampling.Temperature != nil || p == "top_p" && in.Sampling.TopP != nil {
+			return p
+		}
+	}
+	return ""
+}
+
+// ThinkingWire is the wire whose adapter turns thinking on with the effort: the Anthropic adapter sends
+// `thinking: {type: "adaptive"}` next to output_config.effort, and only when the request carries Reasoning.
+const ThinkingWire = "anthropic.output_config.effort"
+
+// ThinkingSamplingConflict names the sampling control a request with Reasoning cannot send on ThinkingWire, or "".
+// While thinking is on, Anthropic refuses temperature (any value) and accepts top_p only from 0.95 to 1 (the contract
+// has no top_k, which thinking also refuses). Newer models refuse any non-default sampling with or without thinking;
+// that is per-model and stays the upstream's 400. Keyed on the wire, never on a model name.
+// https://platform.claude.com/docs/en/build-with-claude/thinking ("Limits and feature compatibility", "Sampling
+// parameters"); https://platform.claude.com/docs/en/build-with-claude/extended-thinking;
+// https://platform.claude.com/docs/en/build-with-claude/effort
+func ThinkingSamplingConflict(in Invocation) string {
+	s := in.Sampling
+	switch {
+	case s == nil:
+		return ""
+	case s.Temperature != nil:
+		return "temperature"
+	case s.TopP != nil && *s.TopP < 0.95:
+		return "top_p"
+	}
+	return ""
+}
+
+// ThinkingSamplingMessage is the 422 message when no offering is left because of ThinkingSamplingConflict.
+func ThinkingSamplingMessage(in Invocation) string {
+	if ThinkingSamplingConflict(in) == "temperature" {
+		return fmt.Sprintf("sampling parameter \"temperature\" is not supported with reasoning effort %q by any eligible offering of this service", in.Reasoning.Effort)
+	}
+	return fmt.Sprintf("sampling parameter \"top_p\" below 0.95 is not supported with reasoning effort %q by any eligible offering of this service", in.Reasoning.Effort)
+}
+
+// ForcesToolChoice reports whether the call forces a tool (tool_choice "required" or a named tool). Anthropic refuses
+// thinking together with a forced tool choice and the Anthropic adapter turns adaptive thinking on with every effort,
+// so ThinkingWire offerings cannot serve such a call. Keyed on the wire, never on a model name.
+// https://platform.claude.com/docs/en/build-with-claude/extended-thinking (Feature compatibility)
+func ForcesToolChoice(in Invocation) bool {
+	c := in.Input.ToolChoice
+	return c != nil && (c.Name != "" || c.Mode == "required")
+}
+
+// ThinkingToolChoiceMessage is the 422 message when no offering is left because of ForcesToolChoice.
+func ThinkingToolChoiceMessage(in Invocation) string {
+	return fmt.Sprintf("a forced tool choice is not supported with reasoning effort %q by any eligible offering of this service", in.Reasoning.Effort)
+}
+
+func contains(list []string, s string) bool {
+	for _, x := range list {
+		if x == s {
+			return true
+		}
+	}
+	return false
+}
+
+// Reasoning asks for a reasoning effort.
+type Reasoning struct {
+	Effort string `json:"effort"`
+}
+
 // Offering is one concrete model route a service can use.
 type Offering struct {
 	Capabilities    *[]string                 `json:"capabilities,omitempty"`
@@ -191,10 +294,14 @@ type Offering struct {
 	Source          string                    `json:"source"`
 	MaxInputTokens  int64                     `json:"max_input_tokens"`
 	MaxOutputTokens int64                     `json:"max_output_tokens"`
-	Price           pricing.Price             `json:"price"`
-	LatencyMs       *float64                  `json:"latency_ms,omitempty"`
-	Reliability     *float64                  `json:"reliability,omitempty"`
-	Quality         *float64                  `json:"quality,omitempty"`
+	Reasoning       *ReasoningCapability      `json:"reasoning,omitempty"`
+	// Rejects lists the sampling controls (SamplingParams) this offering refuses: a call that sets one is not routed
+	// here (parameter_rejected). A pointer, so that an empty list is kept as sent.
+	Rejects     *[]string     `json:"rejects,omitempty"`
+	Price       pricing.Price `json:"price"`
+	LatencyMs   *float64      `json:"latency_ms,omitempty"`
+	Reliability *float64      `json:"reliability,omitempty"`
+	Quality     *float64      `json:"quality,omitempty"`
 }
 
 // HasCapability reports whether the offering declares an optional capability (tools, structured_output).
@@ -349,6 +456,8 @@ type Invocation struct {
 	Input           Input             `json:"input"`
 	Limits          Limits            `json:"limits"`
 	Stream          bool              `json:"stream"`
+	// Reasoning asks for an effort routed by offering data; exclusive with ReasoningEffort.
+	Reasoning *Reasoning `json:"reasoning,omitempty"`
 }
 
 // Input is what an invocation asks for: chat messages (optionally with tools), or a bounded task. Tools and
@@ -437,8 +546,24 @@ type ProviderEvent struct {
 // Provider runs one invocation against an upstream model, reporting events through emit as they arrive.
 // It returns nil after the "done" event, or a *ProviderError (or any error, treated as an unknown outcome).
 // Implementations must stop when ctx is cancelled and must return promptly if emit returns an error.
+//
+// A provider that writes reasoning efforts also implements ReasoningProvider.
 type Provider interface {
 	Invoke(ctx context.Context, in Invocation, offering Offering, emit func(ProviderEvent) error) error
+}
+
+// ReasoningProvider is a Provider that writes a reasoning effort on some wires (Offering.Reasoning.Wire). A request
+// with reasoning routed to an offering whose wire the provider does not serve is refused with 422
+// unsupported_capability. A Provider that does not implement it serves no wire.
+type ReasoningProvider interface {
+	Provider
+	ReasoningWires() []string
+}
+
+// Serves reports whether a provider writes a reasoning wire.
+func Serves(p Provider, wire string) bool {
+	rp, ok := p.(ReasoningProvider)
+	return ok && contains(rp.ReasoningWires(), wire)
 }
 
 // StreamEvent is one server-sent event of a streaming inference.

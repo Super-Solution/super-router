@@ -18,6 +18,68 @@ MEDIA_KEYS = ("images", "video_ms", "audio_ms", "tasks")
 _KIND_METER = {"image": "images", "video": "video_ms", "audio": "audio_ms", "task": "tasks"}
 
 
+THINKING_WIRE = "anthropic.output_config.effort"
+"""The wire whose adapter turns thinking on with the effort: the Anthropic adapter sends
+``thinking: {type: "adaptive"}`` next to ``output_config.effort``, and only when the request carries ``reasoning``."""
+
+
+def rejected_param(offering: Mapping[str, Any], invocation: Mapping[str, Any]) -> str | None:
+    """The first sampling control the call sets that the offering refuses (``rejects``, in its order), or None. It
+    applies with or without ``reasoning``: the offering data says the model refuses the control outright."""
+    sampling = invocation.get("sampling") or {}
+    return next((p for p in offering.get("rejects", ()) if p in sampling), None)
+
+
+def thinking_sampling_conflict(invocation: Mapping[str, Any]) -> str | None:
+    """The sampling control a request with ``reasoning`` cannot send on :data:`THINKING_WIRE`, or None.
+
+    While thinking is on, Anthropic refuses ``temperature`` (any value) and accepts ``top_p`` only from 0.95 to 1 (the
+    contract has no ``top_k``, which thinking also refuses). Newer models refuse any non-default sampling with or
+    without thinking; that is per-model and stays the upstream's 400. Keyed on the wire, never on a model name.
+    https://platform.claude.com/docs/en/build-with-claude/thinking ("Limits and feature compatibility", "Sampling
+    parameters"); https://platform.claude.com/docs/en/build-with-claude/extended-thinking;
+    https://platform.claude.com/docs/en/build-with-claude/effort
+    """
+    sampling = invocation.get("sampling") or {}
+    if "temperature" in sampling:
+        return "temperature"
+    if "top_p" in sampling and sampling["top_p"] < 0.95:
+        return "top_p"
+    return None
+
+
+def forces_tool_choice(invocation: Mapping[str, Any]) -> bool:
+    """Whether the call forces a tool (``tool_choice`` ``"required"`` or a named tool). Anthropic refuses thinking
+    together with a forced tool choice and the Anthropic adapter turns adaptive thinking on with every effort, so
+    :data:`THINKING_WIRE` offerings cannot serve such a call. Keyed on the wire, never on a model name.
+    https://platform.claude.com/docs/en/build-with-claude/extended-thinking (Feature compatibility)"""
+    choice = invocation["input"].get("tool_choice")
+    return choice is not None and choice not in ("auto", "none")
+
+
+def thinking_tool_choice_message(invocation: Mapping[str, Any]) -> str:
+    """The 422 message when no offering is left because of :func:`forces_tool_choice`."""
+    effort = invocation["reasoning"]["effort"]
+    return (
+        f'a forced tool choice is not supported with reasoning effort "{effort}" '
+        "by any eligible offering of this service"
+    )
+
+
+def thinking_sampling_message(invocation: Mapping[str, Any]) -> str:
+    """The 422 message when no offering is left because of :func:`thinking_sampling_conflict`."""
+    effort = invocation["reasoning"]["effort"]
+    if thinking_sampling_conflict(invocation) == "temperature":
+        return (
+            f'sampling parameter "temperature" is not supported with reasoning effort "{effort}" '
+            "by any eligible offering of this service"
+        )
+    return (
+        f'sampling parameter "top_p" below 0.95 is not supported with reasoning effort "{effort}" '
+        "by any eligible offering of this service"
+    )
+
+
 @dataclass
 class Candidate:
     offering: Mapping[str, Any]
@@ -59,6 +121,20 @@ def route(service: Mapping[str, Any], invocation: Mapping[str, Any]) -> tuple[li
             reason = "label_mismatch"
         elif limits["max_output_tokens"] > o["max_output_tokens"]:
             reason = "output_limit"
+        elif "reasoning" in invocation and invocation["reasoning"]["effort"] not in (o.get("reasoning") or {}).get(
+            "levels", ()
+        ):
+            reason = "reasoning_unsupported"
+        elif rejected_param(o, invocation) is not None:
+            reason = "parameter_rejected"
+        elif (
+            "reasoning" in invocation
+            and o["reasoning"]["wire"] == THINKING_WIRE
+            and thinking_sampling_conflict(invocation) is not None
+        ):
+            reason = "reasoning_sampling_conflict"
+        elif "reasoning" in invocation and o["reasoning"]["wire"] == THINKING_WIRE and forces_tool_choice(invocation):
+            reason = "reasoning_tool_choice_conflict"
         if not reason and task:
             key = _KIND_METER[task["kind"]]
             units = (limits.get("max_usage") or {}).get(key)

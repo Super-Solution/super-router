@@ -34,6 +34,12 @@ func (p *Provider) Capabilities() contracts.ProviderCapabilities {
 	return contracts.ProviderCapabilities{Tools: true, Images: true, Temperature: true, TopP: true, ReasoningEffort: true, StructuredOutput: true}
 }
 
+// wire is the only reasoning wire this adapter writes; which levels a model accepts is data on the offering.
+const wire = "openai.reasoning.effort"
+
+// ReasoningWires implements contracts.ReasoningProvider.
+func (p *Provider) ReasoningWires() []string { return []string{wire} }
+
 // Option configures New.
 type Option func(*Provider)
 
@@ -92,6 +98,9 @@ func (p *Provider) Invoke(ctx context.Context, in contracts.Invocation, offering
 	if in.Input.Task != nil {
 		return perr(true, false, "unsupported_task")
 	}
+	if in.Reasoning != nil && (offering.Reasoning == nil || offering.Reasoning.Wire != wire) {
+		return perr(true, false, "unsupported_capability")
+	}
 	key := p.key()
 	if key == "" {
 		return perr(true, false, "credentials_missing")
@@ -109,8 +118,13 @@ func (p *Provider) Invoke(ctx context.Context, in contracts.Invocation, offering
 			fields["top_p"] = *sm.TopP
 		}
 	}
+	// ReasoningEffort (a capability of this provider) and Reasoning (offering data, routed by level) are exclusive and
+	// land on the same field.
 	if in.ReasoningEffort != nil {
 		fields["reasoning"] = map[string]any{"effort": *in.ReasoningEffort}
+	}
+	if in.Reasoning != nil {
+		fields["reasoning"] = map[string]any{"effort": in.Reasoning.Effort}
 	}
 	if rf := in.ResponseFormat; rf != nil {
 		// Always strict: the router promises the schema is enforced. Strict mode only takes schemas that list every

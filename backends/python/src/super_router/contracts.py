@@ -35,6 +35,20 @@ _TAG_KEY = re.compile(r"[A-Za-z0-9_.:-]{1,64}")
 
 Json = dict[str, Any]
 
+REASONING_LEVELS = ("minimal", "low", "medium", "high", "xhigh")
+"""The levels of ``reasoning.effort``, from least to most. Wider than ``reasoning_effort`` (low, medium, high), which
+stays as it was."""
+REASONING_WIRES = (
+    "openai.reasoning.effort",
+    "anthropic.output_config.effort",
+    "openai_chat.reasoning_effort",
+    "gemini.thinking_level",
+)
+"""Where an adapter may write the effort on a vendor's wire. Data on the offering, never derived from a model name."""
+
+SAMPLING_PARAMS = ("temperature", "top_p")
+"""The sampling controls an offering may refuse (``offering["rejects"]``)."""
+
 
 def invalid_request() -> RouterError:
     return RouterError("invalid_request", 400)
@@ -189,7 +203,49 @@ _OFFERING_REQUIRED = (
     "max_output_tokens",
     "price",
 )
-_OFFERING_OPTIONAL = ("task_kind", "max_usage", "labels", "latency_ms", "reliability", "quality")
+_OFFERING_OPTIONAL = (
+    "task_kind",
+    "max_usage",
+    "labels",
+    "latency_ms",
+    "reliability",
+    "quality",
+    "reasoning",
+    "rejects",
+)
+
+
+def _effort(value: Any) -> str:
+    if not isinstance(value, str) or value not in REASONING_LEVELS:
+        raise _fail()
+    return value
+
+
+def _reasoning_capability(value: Any) -> Json:
+    obj = _object(value, ("levels", "wire"), ("default",))
+    levels = [_effort(x) for x in _list(obj["levels"], 1)]
+    if len(set(levels)) != len(levels):
+        raise _fail()
+    if not isinstance(obj["wire"], str) or obj["wire"] not in REASONING_WIRES:
+        raise _fail()
+    out: Json = {"levels": levels}
+    if "default" in obj:
+        out["default"] = _effort(obj["default"])
+        if out["default"] not in levels:
+            raise _fail()
+    out["wire"] = obj["wire"]
+    return out
+
+
+def _rejects(value: Any) -> list[str]:
+    """Sampling controls an offering refuses: ``SAMPLING_PARAMS`` names, no repeats. An empty list refuses nothing."""
+    rejects = _list(value)
+    for x in rejects:
+        if not isinstance(x, str) or x not in SAMPLING_PARAMS:
+            raise _fail()
+    if len(set(rejects)) != len(rejects):
+        raise _fail()
+    return list(rejects)
 
 
 def _offering(value: Any) -> Json:
@@ -213,6 +269,10 @@ def _offering(value: Any) -> Json:
         out["task_kind"] = _task_kind(obj["task_kind"])
     if "max_usage" in obj:
         out["max_usage"] = _media_meters(obj["max_usage"])
+    if "reasoning" in obj:
+        out["reasoning"] = _reasoning_capability(obj["reasoning"])
+    if "rejects" in obj:
+        out["rejects"] = _rejects(obj["rejects"])
     if "latency_ms" in obj:
         latency = _number(obj["latency_ms"])
         if latency < 0:
@@ -350,7 +410,17 @@ def _invocation(value: Any) -> Json:
     obj = _object(
         value,
         ("service", "customer_id", "input", "limits"),
-        ("service_version", "payer_mode", "stream", "response_format", "sampling", "reasoning_effort", "tags", "cache"),
+        (
+            "service_version",
+            "payer_mode",
+            "stream",
+            "response_format",
+            "sampling",
+            "reasoning_effort",
+            "tags",
+            "cache",
+            "reasoning",
+        ),
     )
     inp = _object(obj["input"], (), ("messages", "task"))
     messages = []
@@ -404,6 +474,11 @@ def _invocation(value: Any) -> Json:
         if cache["mode"] not in ("auto", "none"):
             raise _fail()
         out["cache"] = {"mode": cache["mode"]}
+    if "reasoning" in obj:
+        # Offering data, routed by level; exclusive with reasoning_effort, which asks the provider directly.
+        if "reasoning_effort" in obj:
+            raise _fail()
+        out["reasoning"] = {"effort": _effort(_object(obj["reasoning"], ("effort",))["effort"])}
     return out
 
 
@@ -594,6 +669,13 @@ class Provider(Protocol):
     # Optional attribute ``capabilities: frozenset[str]``: the request features beyond plain text the provider carries
     # (see :func:`invocation_needs`). A provider without it carries none, so such a request is refused before anything
     # is reserved rather than answered without them.
+
+
+def serves(provider: object, wire: str) -> bool:
+    """Whether a provider writes a reasoning wire (``offering["reasoning"]["wire"]``). A provider lists the wires it
+    serves in a ``reasoning_wires`` attribute; one without it serves none. A request with ``reasoning`` routed to an
+    offering whose wire the provider does not serve is refused with 422 ``unsupported_capability``."""
+    return wire in getattr(provider, "reasoning_wires", ())
 
 
 @dataclass

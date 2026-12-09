@@ -187,6 +187,36 @@ request("inline images", {
   contents: [{ role: "user", parts: [{ text: "What is this?" }, { inlineData: { mimeType: "image/png", data: "AAAA" } }] }],
   generationConfig: { maxOutputTokens: 32 },
 });
+// A reasoning effort is routed by the offering's `reasoning` data, so these cases carry their own offering on the
+// `gemini.thinking_level` wire. The effort goes into generationConfig.thinkingConfig.thinkingLevel unchanged (no
+// per-model mapping, never thinkingBudget, which the API refuses beside thinkingLevel), merged with whatever else
+// generationConfig carries. https://ai.google.dev/gemini-api/docs/thinking, https://ai.google.dev/api/generate-content
+const thinkingOffering = {
+  ...tools.offering,
+  provider: "gemini",
+  reasoning: { levels: ["minimal", "low", "medium", "high", "xhigh"], wire: "gemini.thinking_level" },
+};
+const ownOffering = (name, input, body, extra) =>
+  requests.push({ name, offering: thinkingOffering, invocation: invocation(input, 32, extra), body });
+ownOffering("reasoning as offering data", { messages: [user("Find it")] }, {
+  contents: [{ role: "user", parts: [{ text: "Find it" }] }],
+  generationConfig: { maxOutputTokens: 32, thinkingConfig: { thinkingLevel: "high" } },
+}, { reasoning: { effort: "high" } });
+ownOffering("reasoning with structured output and sampling", { messages: [user("Weather?")] }, {
+  contents: [{ role: "user", parts: [{ text: "Weather?" }] }],
+  generationConfig: {
+    maxOutputTokens: 32,
+    responseMimeType: "application/json",
+    responseJsonSchema: answer,
+    temperature: 0.3,
+    topP: 0.8,
+    thinkingConfig: { thinkingLevel: "minimal" },
+  },
+}, {
+  reasoning: { effort: "minimal" },
+  sampling: { temperature: 0.3, top_p: 0.8 },
+  response_format: { type: "json_schema", json_schema: { name: "weather", schema: answer } },
+});
 
 const streams = [];
 const stream = (name, frames, events, error) => {

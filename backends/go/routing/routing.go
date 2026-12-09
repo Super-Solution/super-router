@@ -159,6 +159,14 @@ func RouteAt(service Service, in Invocation, nowMs int64) ([]Candidate, []Exclud
 		case reason != "":
 		case in.Limits.MaxOutputTokens > o.MaxOutputTokens:
 			reason = "output_limit"
+		case in.Reasoning != nil && !o.Reasoning.Accepts(in.Reasoning.Effort):
+			reason = "reasoning_unsupported"
+		case o.RejectedParam(in) != "":
+			reason = "parameter_rejected"
+		case in.Reasoning != nil && o.Reasoning.Wire == contracts.ThinkingWire && contracts.ThinkingSamplingConflict(in) != "":
+			reason = "reasoning_sampling_conflict"
+		case in.Reasoning != nil && o.Reasoning.Wire == contracts.ThinkingWire && contracts.ForcesToolChoice(in):
+			reason = "reasoning_tool_choice_conflict"
 		case in.ResponseFormat != nil && !o.HasCapability("structured_output"):
 			reason = "structured_output_unsupported"
 		}

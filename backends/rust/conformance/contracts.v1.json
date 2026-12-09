@@ -1246,6 +1246,1000 @@
    }
   },
   {
+   "name": "offering reasoning with default",
+   "input": {
+    "id": "chat",
+    "version": 1,
+    "mode": "tier",
+    "tier": "chat/low",
+    "regions": [
+     "test"
+    ],
+    "required_labels": [],
+    "price": {
+     "asset": "credit:demo",
+     "input": "2",
+     "cached": "1",
+     "cache_write": "2",
+     "output": "3",
+     "per": 1
+    },
+    "max_attempts": 2,
+    "max_provider_cost": "10000",
+    "max_output_tokens": 128,
+    "weights": {
+     "cost": 1,
+     "latency": 0,
+     "reliability": 0,
+     "quality": 0
+    },
+    "cost_scale": "10000",
+    "latency_scale_ms": 1000,
+    "offerings": [
+     {
+      "id": "a",
+      "provider": "ok",
+      "model": "mock-model",
+      "upstream_model": "mock-model",
+      "region": "test",
+      "labels": [],
+      "enabled": true,
+      "source": "byok",
+      "max_input_tokens": 1024,
+      "max_output_tokens": 128,
+      "price": {
+       "asset": "USD",
+       "input": "1",
+       "cached": "1",
+       "cache_write": "1",
+       "output": "1",
+       "per": 1
+      },
+      "reasoning": {
+       "levels": [
+        "low",
+        "medium",
+        "high"
+       ],
+       "default": "medium",
+       "wire": "openai.reasoning.effort"
+      }
+     }
+    ]
+   },
+   "expect": {
+    "ok": {
+     "id": "chat",
+     "version": 1,
+     "mode": "tier",
+     "tier": "chat/low",
+     "offerings": [
+      {
+       "id": "a",
+       "provider": "ok",
+       "model": "mock-model",
+       "upstream_model": "mock-model",
+       "region": "test",
+       "labels": [],
+       "enabled": true,
+       "source": "byok",
+       "max_input_tokens": 1024,
+       "max_output_tokens": 128,
+       "reasoning": {
+        "levels": [
+         "low",
+         "medium",
+         "high"
+        ],
+        "default": "medium",
+        "wire": "openai.reasoning.effort"
+       },
+       "price": {
+        "asset": "USD",
+        "input": "1",
+        "cached": "1",
+        "cache_write": "1",
+        "output": "1",
+        "per": 1
+       }
+      }
+     ],
+     "regions": [
+      "test"
+     ],
+     "required_labels": [],
+     "price": {
+      "asset": "credit:demo",
+      "input": "2",
+      "cached": "1",
+      "cache_write": "2",
+      "output": "3",
+      "per": 1
+     },
+     "max_attempts": 2,
+     "max_provider_cost": "10000",
+     "max_output_tokens": 128,
+     "weights": {
+      "cost": 1,
+      "latency": 0,
+      "reliability": 0,
+      "quality": 0
+     },
+     "cost_scale": "10000",
+     "latency_scale_ms": 1000,
+     "unknown_score": 0
+    }
+   }
+  },
+  {
+   "name": "offering reasoning without default",
+   "input": {
+    "id": "chat",
+    "version": 1,
+    "mode": "tier",
+    "tier": "chat/low",
+    "regions": [
+     "test"
+    ],
+    "required_labels": [],
+    "price": {
+     "asset": "credit:demo",
+     "input": "2",
+     "cached": "1",
+     "cache_write": "2",
+     "output": "3",
+     "per": 1
+    },
+    "max_attempts": 2,
+    "max_provider_cost": "10000",
+    "max_output_tokens": 128,
+    "weights": {
+     "cost": 1,
+     "latency": 0,
+     "reliability": 0,
+     "quality": 0
+    },
+    "cost_scale": "10000",
+    "latency_scale_ms": 1000,
+    "offerings": [
+     {
+      "id": "a",
+      "provider": "ok",
+      "model": "mock-model",
+      "upstream_model": "mock-model",
+      "region": "test",
+      "labels": [],
+      "enabled": true,
+      "source": "byok",
+      "max_input_tokens": 1024,
+      "max_output_tokens": 128,
+      "price": {
+       "asset": "USD",
+       "input": "1",
+       "cached": "1",
+       "cache_write": "1",
+       "output": "1",
+       "per": 1
+      },
+      "reasoning": {
+       "levels": [
+        "xhigh",
+        "minimal"
+       ],
+       "wire": "anthropic.output_config.effort"
+      }
+     }
+    ]
+   },
+   "expect": {
+    "ok": {
+     "id": "chat",
+     "version": 1,
+     "mode": "tier",
+     "tier": "chat/low",
+     "offerings": [
+      {
+       "id": "a",
+       "provider": "ok",
+       "model": "mock-model",
+       "upstream_model": "mock-model",
+       "region": "test",
+       "labels": [],
+       "enabled": true,
+       "source": "byok",
+       "max_input_tokens": 1024,
+       "max_output_tokens": 128,
+       "reasoning": {
+        "levels": [
+         "xhigh",
+         "minimal"
+        ],
+        "wire": "anthropic.output_config.effort"
+       },
+       "price": {
+        "asset": "USD",
+        "input": "1",
+        "cached": "1",
+        "cache_write": "1",
+        "output": "1",
+        "per": 1
+       }
+      }
+     ],
+     "regions": [
+      "test"
+     ],
+     "required_labels": [],
+     "price": {
+      "asset": "credit:demo",
+      "input": "2",
+      "cached": "1",
+      "cache_write": "2",
+      "output": "3",
+      "per": 1
+     },
+     "max_attempts": 2,
+     "max_provider_cost": "10000",
+     "max_output_tokens": 128,
+     "weights": {
+      "cost": 1,
+      "latency": 0,
+      "reliability": 0,
+      "quality": 0
+     },
+     "cost_scale": "10000",
+     "latency_scale_ms": 1000,
+     "unknown_score": 0
+    }
+   }
+  },
+  {
+   "name": "offering reasoning every wire",
+   "input": {
+    "id": "chat",
+    "version": 1,
+    "mode": "tier",
+    "tier": "chat/low",
+    "regions": [
+     "test"
+    ],
+    "required_labels": [],
+    "price": {
+     "asset": "credit:demo",
+     "input": "2",
+     "cached": "1",
+     "cache_write": "2",
+     "output": "3",
+     "per": 1
+    },
+    "max_attempts": 2,
+    "max_provider_cost": "10000",
+    "max_output_tokens": 128,
+    "weights": {
+     "cost": 1,
+     "latency": 0,
+     "reliability": 0,
+     "quality": 0
+    },
+    "cost_scale": "10000",
+    "latency_scale_ms": 1000,
+    "offerings": [
+     {
+      "id": "r0",
+      "provider": "ok",
+      "model": "mock-model",
+      "upstream_model": "mock-model",
+      "region": "test",
+      "labels": [],
+      "enabled": true,
+      "source": "byok",
+      "max_input_tokens": 1024,
+      "max_output_tokens": 128,
+      "price": {
+       "asset": "USD",
+       "input": "1",
+       "cached": "1",
+       "cache_write": "1",
+       "output": "1",
+       "per": 1
+      },
+      "reasoning": {
+       "levels": [
+        "low"
+       ],
+       "wire": "openai.reasoning.effort"
+      }
+     },
+     {
+      "id": "r1",
+      "provider": "ok",
+      "model": "mock-model",
+      "upstream_model": "mock-model",
+      "region": "test",
+      "labels": [],
+      "enabled": true,
+      "source": "byok",
+      "max_input_tokens": 1024,
+      "max_output_tokens": 128,
+      "price": {
+       "asset": "USD",
+       "input": "1",
+       "cached": "1",
+       "cache_write": "1",
+       "output": "1",
+       "per": 1
+      },
+      "reasoning": {
+       "levels": [
+        "low"
+       ],
+       "wire": "anthropic.output_config.effort"
+      }
+     },
+     {
+      "id": "r2",
+      "provider": "ok",
+      "model": "mock-model",
+      "upstream_model": "mock-model",
+      "region": "test",
+      "labels": [],
+      "enabled": true,
+      "source": "byok",
+      "max_input_tokens": 1024,
+      "max_output_tokens": 128,
+      "price": {
+       "asset": "USD",
+       "input": "1",
+       "cached": "1",
+       "cache_write": "1",
+       "output": "1",
+       "per": 1
+      },
+      "reasoning": {
+       "levels": [
+        "low"
+       ],
+       "wire": "openai_chat.reasoning_effort"
+      }
+     },
+     {
+      "id": "r3",
+      "provider": "ok",
+      "model": "mock-model",
+      "upstream_model": "mock-model",
+      "region": "test",
+      "labels": [],
+      "enabled": true,
+      "source": "byok",
+      "max_input_tokens": 1024,
+      "max_output_tokens": 128,
+      "price": {
+       "asset": "USD",
+       "input": "1",
+       "cached": "1",
+       "cache_write": "1",
+       "output": "1",
+       "per": 1
+      },
+      "reasoning": {
+       "levels": [
+        "low"
+       ],
+       "wire": "gemini.thinking_level"
+      }
+     }
+    ]
+   },
+   "expect": {
+    "ok": {
+     "id": "chat",
+     "version": 1,
+     "mode": "tier",
+     "tier": "chat/low",
+     "offerings": [
+      {
+       "id": "r0",
+       "provider": "ok",
+       "model": "mock-model",
+       "upstream_model": "mock-model",
+       "region": "test",
+       "labels": [],
+       "enabled": true,
+       "source": "byok",
+       "max_input_tokens": 1024,
+       "max_output_tokens": 128,
+       "reasoning": {
+        "levels": [
+         "low"
+        ],
+        "wire": "openai.reasoning.effort"
+       },
+       "price": {
+        "asset": "USD",
+        "input": "1",
+        "cached": "1",
+        "cache_write": "1",
+        "output": "1",
+        "per": 1
+       }
+      },
+      {
+       "id": "r1",
+       "provider": "ok",
+       "model": "mock-model",
+       "upstream_model": "mock-model",
+       "region": "test",
+       "labels": [],
+       "enabled": true,
+       "source": "byok",
+       "max_input_tokens": 1024,
+       "max_output_tokens": 128,
+       "reasoning": {
+        "levels": [
+         "low"
+        ],
+        "wire": "anthropic.output_config.effort"
+       },
+       "price": {
+        "asset": "USD",
+        "input": "1",
+        "cached": "1",
+        "cache_write": "1",
+        "output": "1",
+        "per": 1
+       }
+      },
+      {
+       "id": "r2",
+       "provider": "ok",
+       "model": "mock-model",
+       "upstream_model": "mock-model",
+       "region": "test",
+       "labels": [],
+       "enabled": true,
+       "source": "byok",
+       "max_input_tokens": 1024,
+       "max_output_tokens": 128,
+       "reasoning": {
+        "levels": [
+         "low"
+        ],
+        "wire": "openai_chat.reasoning_effort"
+       },
+       "price": {
+        "asset": "USD",
+        "input": "1",
+        "cached": "1",
+        "cache_write": "1",
+        "output": "1",
+        "per": 1
+       }
+      },
+      {
+       "id": "r3",
+       "provider": "ok",
+       "model": "mock-model",
+       "upstream_model": "mock-model",
+       "region": "test",
+       "labels": [],
+       "enabled": true,
+       "source": "byok",
+       "max_input_tokens": 1024,
+       "max_output_tokens": 128,
+       "reasoning": {
+        "levels": [
+         "low"
+        ],
+        "wire": "gemini.thinking_level"
+       },
+       "price": {
+        "asset": "USD",
+        "input": "1",
+        "cached": "1",
+        "cache_write": "1",
+        "output": "1",
+        "per": 1
+       }
+      }
+     ],
+     "regions": [
+      "test"
+     ],
+     "required_labels": [],
+     "price": {
+      "asset": "credit:demo",
+      "input": "2",
+      "cached": "1",
+      "cache_write": "2",
+      "output": "3",
+      "per": 1
+     },
+     "max_attempts": 2,
+     "max_provider_cost": "10000",
+     "max_output_tokens": 128,
+     "weights": {
+      "cost": 1,
+      "latency": 0,
+      "reliability": 0,
+      "quality": 0
+     },
+     "cost_scale": "10000",
+     "latency_scale_ms": 1000,
+     "unknown_score": 0
+    }
+   }
+  },
+  {
+   "name": "offering rejects temperature",
+   "input": {
+    "id": "chat",
+    "version": 1,
+    "mode": "tier",
+    "tier": "chat/low",
+    "regions": [
+     "test"
+    ],
+    "required_labels": [],
+    "price": {
+     "asset": "credit:demo",
+     "input": "2",
+     "cached": "1",
+     "cache_write": "2",
+     "output": "3",
+     "per": 1
+    },
+    "max_attempts": 2,
+    "max_provider_cost": "10000",
+    "max_output_tokens": 128,
+    "weights": {
+     "cost": 1,
+     "latency": 0,
+     "reliability": 0,
+     "quality": 0
+    },
+    "cost_scale": "10000",
+    "latency_scale_ms": 1000,
+    "offerings": [
+     {
+      "id": "a",
+      "provider": "ok",
+      "model": "mock-model",
+      "upstream_model": "mock-model",
+      "region": "test",
+      "labels": [],
+      "enabled": true,
+      "source": "byok",
+      "max_input_tokens": 1024,
+      "max_output_tokens": 128,
+      "price": {
+       "asset": "USD",
+       "input": "1",
+       "cached": "1",
+       "cache_write": "1",
+       "output": "1",
+       "per": 1
+      },
+      "rejects": [
+       "temperature"
+      ]
+     }
+    ]
+   },
+   "expect": {
+    "ok": {
+     "id": "chat",
+     "version": 1,
+     "mode": "tier",
+     "tier": "chat/low",
+     "offerings": [
+      {
+       "id": "a",
+       "provider": "ok",
+       "model": "mock-model",
+       "upstream_model": "mock-model",
+       "region": "test",
+       "labels": [],
+       "enabled": true,
+       "source": "byok",
+       "max_input_tokens": 1024,
+       "max_output_tokens": 128,
+       "rejects": [
+        "temperature"
+       ],
+       "price": {
+        "asset": "USD",
+        "input": "1",
+        "cached": "1",
+        "cache_write": "1",
+        "output": "1",
+        "per": 1
+       }
+      }
+     ],
+     "regions": [
+      "test"
+     ],
+     "required_labels": [],
+     "price": {
+      "asset": "credit:demo",
+      "input": "2",
+      "cached": "1",
+      "cache_write": "2",
+      "output": "3",
+      "per": 1
+     },
+     "max_attempts": 2,
+     "max_provider_cost": "10000",
+     "max_output_tokens": 128,
+     "weights": {
+      "cost": 1,
+      "latency": 0,
+      "reliability": 0,
+      "quality": 0
+     },
+     "cost_scale": "10000",
+     "latency_scale_ms": 1000,
+     "unknown_score": 0
+    }
+   }
+  },
+  {
+   "name": "offering rejects both sampling controls",
+   "input": {
+    "id": "chat",
+    "version": 1,
+    "mode": "tier",
+    "tier": "chat/low",
+    "regions": [
+     "test"
+    ],
+    "required_labels": [],
+    "price": {
+     "asset": "credit:demo",
+     "input": "2",
+     "cached": "1",
+     "cache_write": "2",
+     "output": "3",
+     "per": 1
+    },
+    "max_attempts": 2,
+    "max_provider_cost": "10000",
+    "max_output_tokens": 128,
+    "weights": {
+     "cost": 1,
+     "latency": 0,
+     "reliability": 0,
+     "quality": 0
+    },
+    "cost_scale": "10000",
+    "latency_scale_ms": 1000,
+    "offerings": [
+     {
+      "id": "a",
+      "provider": "ok",
+      "model": "mock-model",
+      "upstream_model": "mock-model",
+      "region": "test",
+      "labels": [],
+      "enabled": true,
+      "source": "byok",
+      "max_input_tokens": 1024,
+      "max_output_tokens": 128,
+      "price": {
+       "asset": "USD",
+       "input": "1",
+       "cached": "1",
+       "cache_write": "1",
+       "output": "1",
+       "per": 1
+      },
+      "rejects": [
+       "top_p",
+       "temperature"
+      ]
+     }
+    ]
+   },
+   "expect": {
+    "ok": {
+     "id": "chat",
+     "version": 1,
+     "mode": "tier",
+     "tier": "chat/low",
+     "offerings": [
+      {
+       "id": "a",
+       "provider": "ok",
+       "model": "mock-model",
+       "upstream_model": "mock-model",
+       "region": "test",
+       "labels": [],
+       "enabled": true,
+       "source": "byok",
+       "max_input_tokens": 1024,
+       "max_output_tokens": 128,
+       "rejects": [
+        "top_p",
+        "temperature"
+       ],
+       "price": {
+        "asset": "USD",
+        "input": "1",
+        "cached": "1",
+        "cache_write": "1",
+        "output": "1",
+        "per": 1
+       }
+      }
+     ],
+     "regions": [
+      "test"
+     ],
+     "required_labels": [],
+     "price": {
+      "asset": "credit:demo",
+      "input": "2",
+      "cached": "1",
+      "cache_write": "2",
+      "output": "3",
+      "per": 1
+     },
+     "max_attempts": 2,
+     "max_provider_cost": "10000",
+     "max_output_tokens": 128,
+     "weights": {
+      "cost": 1,
+      "latency": 0,
+      "reliability": 0,
+      "quality": 0
+     },
+     "cost_scale": "10000",
+     "latency_scale_ms": 1000,
+     "unknown_score": 0
+    }
+   }
+  },
+  {
+   "name": "offering rejects nothing",
+   "input": {
+    "id": "chat",
+    "version": 1,
+    "mode": "tier",
+    "tier": "chat/low",
+    "regions": [
+     "test"
+    ],
+    "required_labels": [],
+    "price": {
+     "asset": "credit:demo",
+     "input": "2",
+     "cached": "1",
+     "cache_write": "2",
+     "output": "3",
+     "per": 1
+    },
+    "max_attempts": 2,
+    "max_provider_cost": "10000",
+    "max_output_tokens": 128,
+    "weights": {
+     "cost": 1,
+     "latency": 0,
+     "reliability": 0,
+     "quality": 0
+    },
+    "cost_scale": "10000",
+    "latency_scale_ms": 1000,
+    "offerings": [
+     {
+      "id": "a",
+      "provider": "ok",
+      "model": "mock-model",
+      "upstream_model": "mock-model",
+      "region": "test",
+      "labels": [],
+      "enabled": true,
+      "source": "byok",
+      "max_input_tokens": 1024,
+      "max_output_tokens": 128,
+      "price": {
+       "asset": "USD",
+       "input": "1",
+       "cached": "1",
+       "cache_write": "1",
+       "output": "1",
+       "per": 1
+      },
+      "rejects": []
+     }
+    ]
+   },
+   "expect": {
+    "ok": {
+     "id": "chat",
+     "version": 1,
+     "mode": "tier",
+     "tier": "chat/low",
+     "offerings": [
+      {
+       "id": "a",
+       "provider": "ok",
+       "model": "mock-model",
+       "upstream_model": "mock-model",
+       "region": "test",
+       "labels": [],
+       "enabled": true,
+       "source": "byok",
+       "max_input_tokens": 1024,
+       "max_output_tokens": 128,
+       "rejects": [],
+       "price": {
+        "asset": "USD",
+        "input": "1",
+        "cached": "1",
+        "cache_write": "1",
+        "output": "1",
+        "per": 1
+       }
+      }
+     ],
+     "regions": [
+      "test"
+     ],
+     "required_labels": [],
+     "price": {
+      "asset": "credit:demo",
+      "input": "2",
+      "cached": "1",
+      "cache_write": "2",
+      "output": "3",
+      "per": 1
+     },
+     "max_attempts": 2,
+     "max_provider_cost": "10000",
+     "max_output_tokens": 128,
+     "weights": {
+      "cost": 1,
+      "latency": 0,
+      "reliability": 0,
+      "quality": 0
+     },
+     "cost_scale": "10000",
+     "latency_scale_ms": 1000,
+     "unknown_score": 0
+    }
+   }
+  },
+  {
+   "name": "offering rejects beside reasoning",
+   "input": {
+    "id": "chat",
+    "version": 1,
+    "mode": "tier",
+    "tier": "chat/low",
+    "regions": [
+     "test"
+    ],
+    "required_labels": [],
+    "price": {
+     "asset": "credit:demo",
+     "input": "2",
+     "cached": "1",
+     "cache_write": "2",
+     "output": "3",
+     "per": 1
+    },
+    "max_attempts": 2,
+    "max_provider_cost": "10000",
+    "max_output_tokens": 128,
+    "weights": {
+     "cost": 1,
+     "latency": 0,
+     "reliability": 0,
+     "quality": 0
+    },
+    "cost_scale": "10000",
+    "latency_scale_ms": 1000,
+    "offerings": [
+     {
+      "id": "a",
+      "provider": "ok",
+      "model": "mock-model",
+      "upstream_model": "mock-model",
+      "region": "test",
+      "labels": [],
+      "enabled": true,
+      "source": "byok",
+      "max_input_tokens": 1024,
+      "max_output_tokens": 128,
+      "price": {
+       "asset": "USD",
+       "input": "1",
+       "cached": "1",
+       "cache_write": "1",
+       "output": "1",
+       "per": 1
+      },
+      "reasoning": {
+       "levels": [
+        "low",
+        "high"
+       ],
+       "wire": "anthropic.output_config.effort"
+      },
+      "rejects": [
+       "temperature",
+       "top_p"
+      ]
+     }
+    ]
+   },
+   "expect": {
+    "ok": {
+     "id": "chat",
+     "version": 1,
+     "mode": "tier",
+     "tier": "chat/low",
+     "offerings": [
+      {
+       "id": "a",
+       "provider": "ok",
+       "model": "mock-model",
+       "upstream_model": "mock-model",
+       "region": "test",
+       "labels": [],
+       "enabled": true,
+       "source": "byok",
+       "max_input_tokens": 1024,
+       "max_output_tokens": 128,
+       "reasoning": {
+        "levels": [
+         "low",
+         "high"
+        ],
+        "wire": "anthropic.output_config.effort"
+       },
+       "rejects": [
+        "temperature",
+        "top_p"
+       ],
+       "price": {
+        "asset": "USD",
+        "input": "1",
+        "cached": "1",
+        "cache_write": "1",
+        "output": "1",
+        "per": 1
+       }
+      }
+     ],
+     "regions": [
+      "test"
+     ],
+     "required_labels": [],
+     "price": {
+      "asset": "credit:demo",
+      "input": "2",
+      "cached": "1",
+      "cache_write": "2",
+      "output": "3",
+      "per": 1
+     },
+     "max_attempts": 2,
+     "max_provider_cost": "10000",
+     "max_output_tokens": 128,
+     "weights": {
+      "cost": 1,
+      "latency": 0,
+      "reliability": 0,
+      "quality": 0
+     },
+     "cost_scale": "10000",
+     "latency_scale_ms": 1000,
+     "unknown_score": 0
+    }
+   }
+  },
+  {
    "name": "unknown top-level key",
    "input": {
     "id": "chat",
@@ -4242,6 +5236,983 @@
       "max_usage": {
        "images": -1
       }
+     }
+    ]
+   },
+   "expect": {
+    "error": "invalid_request"
+   }
+  },
+  {
+   "name": "reasoning empty levels",
+   "input": {
+    "id": "chat",
+    "version": 1,
+    "mode": "tier",
+    "tier": "chat/low",
+    "regions": [
+     "test"
+    ],
+    "required_labels": [],
+    "price": {
+     "asset": "credit:demo",
+     "input": "2",
+     "cached": "1",
+     "cache_write": "2",
+     "output": "3",
+     "per": 1
+    },
+    "max_attempts": 2,
+    "max_provider_cost": "10000",
+    "max_output_tokens": 128,
+    "weights": {
+     "cost": 1,
+     "latency": 0,
+     "reliability": 0,
+     "quality": 0
+    },
+    "cost_scale": "10000",
+    "latency_scale_ms": 1000,
+    "offerings": [
+     {
+      "id": "a",
+      "provider": "ok",
+      "model": "mock-model",
+      "upstream_model": "mock-model",
+      "region": "test",
+      "labels": [],
+      "enabled": true,
+      "source": "byok",
+      "max_input_tokens": 1024,
+      "max_output_tokens": 128,
+      "price": {
+       "asset": "USD",
+       "input": "1",
+       "cached": "1",
+       "cache_write": "1",
+       "output": "1",
+       "per": 1
+      },
+      "reasoning": {
+       "levels": [],
+       "wire": "openai.reasoning.effort"
+      }
+     }
+    ]
+   },
+   "expect": {
+    "error": "invalid_request"
+   }
+  },
+  {
+   "name": "reasoning duplicate level",
+   "input": {
+    "id": "chat",
+    "version": 1,
+    "mode": "tier",
+    "tier": "chat/low",
+    "regions": [
+     "test"
+    ],
+    "required_labels": [],
+    "price": {
+     "asset": "credit:demo",
+     "input": "2",
+     "cached": "1",
+     "cache_write": "2",
+     "output": "3",
+     "per": 1
+    },
+    "max_attempts": 2,
+    "max_provider_cost": "10000",
+    "max_output_tokens": 128,
+    "weights": {
+     "cost": 1,
+     "latency": 0,
+     "reliability": 0,
+     "quality": 0
+    },
+    "cost_scale": "10000",
+    "latency_scale_ms": 1000,
+    "offerings": [
+     {
+      "id": "a",
+      "provider": "ok",
+      "model": "mock-model",
+      "upstream_model": "mock-model",
+      "region": "test",
+      "labels": [],
+      "enabled": true,
+      "source": "byok",
+      "max_input_tokens": 1024,
+      "max_output_tokens": 128,
+      "price": {
+       "asset": "USD",
+       "input": "1",
+       "cached": "1",
+       "cache_write": "1",
+       "output": "1",
+       "per": 1
+      },
+      "reasoning": {
+       "levels": [
+        "low",
+        "low"
+       ],
+       "wire": "openai.reasoning.effort"
+      }
+     }
+    ]
+   },
+   "expect": {
+    "error": "invalid_request"
+   }
+  },
+  {
+   "name": "reasoning unknown level",
+   "input": {
+    "id": "chat",
+    "version": 1,
+    "mode": "tier",
+    "tier": "chat/low",
+    "regions": [
+     "test"
+    ],
+    "required_labels": [],
+    "price": {
+     "asset": "credit:demo",
+     "input": "2",
+     "cached": "1",
+     "cache_write": "2",
+     "output": "3",
+     "per": 1
+    },
+    "max_attempts": 2,
+    "max_provider_cost": "10000",
+    "max_output_tokens": 128,
+    "weights": {
+     "cost": 1,
+     "latency": 0,
+     "reliability": 0,
+     "quality": 0
+    },
+    "cost_scale": "10000",
+    "latency_scale_ms": 1000,
+    "offerings": [
+     {
+      "id": "a",
+      "provider": "ok",
+      "model": "mock-model",
+      "upstream_model": "mock-model",
+      "region": "test",
+      "labels": [],
+      "enabled": true,
+      "source": "byok",
+      "max_input_tokens": 1024,
+      "max_output_tokens": 128,
+      "price": {
+       "asset": "USD",
+       "input": "1",
+       "cached": "1",
+       "cache_write": "1",
+       "output": "1",
+       "per": 1
+      },
+      "reasoning": {
+       "levels": [
+        "max"
+       ],
+       "wire": "openai.reasoning.effort"
+      }
+     }
+    ]
+   },
+   "expect": {
+    "error": "invalid_request"
+   }
+  },
+  {
+   "name": "reasoning default not in levels",
+   "input": {
+    "id": "chat",
+    "version": 1,
+    "mode": "tier",
+    "tier": "chat/low",
+    "regions": [
+     "test"
+    ],
+    "required_labels": [],
+    "price": {
+     "asset": "credit:demo",
+     "input": "2",
+     "cached": "1",
+     "cache_write": "2",
+     "output": "3",
+     "per": 1
+    },
+    "max_attempts": 2,
+    "max_provider_cost": "10000",
+    "max_output_tokens": 128,
+    "weights": {
+     "cost": 1,
+     "latency": 0,
+     "reliability": 0,
+     "quality": 0
+    },
+    "cost_scale": "10000",
+    "latency_scale_ms": 1000,
+    "offerings": [
+     {
+      "id": "a",
+      "provider": "ok",
+      "model": "mock-model",
+      "upstream_model": "mock-model",
+      "region": "test",
+      "labels": [],
+      "enabled": true,
+      "source": "byok",
+      "max_input_tokens": 1024,
+      "max_output_tokens": 128,
+      "price": {
+       "asset": "USD",
+       "input": "1",
+       "cached": "1",
+       "cache_write": "1",
+       "output": "1",
+       "per": 1
+      },
+      "reasoning": {
+       "levels": [
+        "low"
+       ],
+       "default": "high",
+       "wire": "openai.reasoning.effort"
+      }
+     }
+    ]
+   },
+   "expect": {
+    "error": "invalid_request"
+   }
+  },
+  {
+   "name": "reasoning unknown wire",
+   "input": {
+    "id": "chat",
+    "version": 1,
+    "mode": "tier",
+    "tier": "chat/low",
+    "regions": [
+     "test"
+    ],
+    "required_labels": [],
+    "price": {
+     "asset": "credit:demo",
+     "input": "2",
+     "cached": "1",
+     "cache_write": "2",
+     "output": "3",
+     "per": 1
+    },
+    "max_attempts": 2,
+    "max_provider_cost": "10000",
+    "max_output_tokens": 128,
+    "weights": {
+     "cost": 1,
+     "latency": 0,
+     "reliability": 0,
+     "quality": 0
+    },
+    "cost_scale": "10000",
+    "latency_scale_ms": 1000,
+    "offerings": [
+     {
+      "id": "a",
+      "provider": "ok",
+      "model": "mock-model",
+      "upstream_model": "mock-model",
+      "region": "test",
+      "labels": [],
+      "enabled": true,
+      "source": "byok",
+      "max_input_tokens": 1024,
+      "max_output_tokens": 128,
+      "price": {
+       "asset": "USD",
+       "input": "1",
+       "cached": "1",
+       "cache_write": "1",
+       "output": "1",
+       "per": 1
+      },
+      "reasoning": {
+       "levels": [
+        "low"
+       ],
+       "wire": "openai.reasoning"
+      }
+     }
+    ]
+   },
+   "expect": {
+    "error": "invalid_request"
+   }
+  },
+  {
+   "name": "reasoning missing wire",
+   "input": {
+    "id": "chat",
+    "version": 1,
+    "mode": "tier",
+    "tier": "chat/low",
+    "regions": [
+     "test"
+    ],
+    "required_labels": [],
+    "price": {
+     "asset": "credit:demo",
+     "input": "2",
+     "cached": "1",
+     "cache_write": "2",
+     "output": "3",
+     "per": 1
+    },
+    "max_attempts": 2,
+    "max_provider_cost": "10000",
+    "max_output_tokens": 128,
+    "weights": {
+     "cost": 1,
+     "latency": 0,
+     "reliability": 0,
+     "quality": 0
+    },
+    "cost_scale": "10000",
+    "latency_scale_ms": 1000,
+    "offerings": [
+     {
+      "id": "a",
+      "provider": "ok",
+      "model": "mock-model",
+      "upstream_model": "mock-model",
+      "region": "test",
+      "labels": [],
+      "enabled": true,
+      "source": "byok",
+      "max_input_tokens": 1024,
+      "max_output_tokens": 128,
+      "price": {
+       "asset": "USD",
+       "input": "1",
+       "cached": "1",
+       "cache_write": "1",
+       "output": "1",
+       "per": 1
+      },
+      "reasoning": {
+       "levels": [
+        "low"
+       ]
+      }
+     }
+    ]
+   },
+   "expect": {
+    "error": "invalid_request"
+   }
+  },
+  {
+   "name": "reasoning extra key",
+   "input": {
+    "id": "chat",
+    "version": 1,
+    "mode": "tier",
+    "tier": "chat/low",
+    "regions": [
+     "test"
+    ],
+    "required_labels": [],
+    "price": {
+     "asset": "credit:demo",
+     "input": "2",
+     "cached": "1",
+     "cache_write": "2",
+     "output": "3",
+     "per": 1
+    },
+    "max_attempts": 2,
+    "max_provider_cost": "10000",
+    "max_output_tokens": 128,
+    "weights": {
+     "cost": 1,
+     "latency": 0,
+     "reliability": 0,
+     "quality": 0
+    },
+    "cost_scale": "10000",
+    "latency_scale_ms": 1000,
+    "offerings": [
+     {
+      "id": "a",
+      "provider": "ok",
+      "model": "mock-model",
+      "upstream_model": "mock-model",
+      "region": "test",
+      "labels": [],
+      "enabled": true,
+      "source": "byok",
+      "max_input_tokens": 1024,
+      "max_output_tokens": 128,
+      "price": {
+       "asset": "USD",
+       "input": "1",
+       "cached": "1",
+       "cache_write": "1",
+       "output": "1",
+       "per": 1
+      },
+      "reasoning": {
+       "levels": [
+        "low"
+       ],
+       "wire": "openai.reasoning.effort",
+       "budget_tokens": 1024
+      }
+     }
+    ]
+   },
+   "expect": {
+    "error": "invalid_request"
+   }
+  },
+  {
+   "name": "reasoning null",
+   "input": {
+    "id": "chat",
+    "version": 1,
+    "mode": "tier",
+    "tier": "chat/low",
+    "regions": [
+     "test"
+    ],
+    "required_labels": [],
+    "price": {
+     "asset": "credit:demo",
+     "input": "2",
+     "cached": "1",
+     "cache_write": "2",
+     "output": "3",
+     "per": 1
+    },
+    "max_attempts": 2,
+    "max_provider_cost": "10000",
+    "max_output_tokens": 128,
+    "weights": {
+     "cost": 1,
+     "latency": 0,
+     "reliability": 0,
+     "quality": 0
+    },
+    "cost_scale": "10000",
+    "latency_scale_ms": 1000,
+    "offerings": [
+     {
+      "id": "a",
+      "provider": "ok",
+      "model": "mock-model",
+      "upstream_model": "mock-model",
+      "region": "test",
+      "labels": [],
+      "enabled": true,
+      "source": "byok",
+      "max_input_tokens": 1024,
+      "max_output_tokens": 128,
+      "price": {
+       "asset": "USD",
+       "input": "1",
+       "cached": "1",
+       "cache_write": "1",
+       "output": "1",
+       "per": 1
+      },
+      "reasoning": null
+     }
+    ]
+   },
+   "expect": {
+    "error": "invalid_request"
+   }
+  },
+  {
+   "name": "reasoning levels not an array",
+   "input": {
+    "id": "chat",
+    "version": 1,
+    "mode": "tier",
+    "tier": "chat/low",
+    "regions": [
+     "test"
+    ],
+    "required_labels": [],
+    "price": {
+     "asset": "credit:demo",
+     "input": "2",
+     "cached": "1",
+     "cache_write": "2",
+     "output": "3",
+     "per": 1
+    },
+    "max_attempts": 2,
+    "max_provider_cost": "10000",
+    "max_output_tokens": 128,
+    "weights": {
+     "cost": 1,
+     "latency": 0,
+     "reliability": 0,
+     "quality": 0
+    },
+    "cost_scale": "10000",
+    "latency_scale_ms": 1000,
+    "offerings": [
+     {
+      "id": "a",
+      "provider": "ok",
+      "model": "mock-model",
+      "upstream_model": "mock-model",
+      "region": "test",
+      "labels": [],
+      "enabled": true,
+      "source": "byok",
+      "max_input_tokens": 1024,
+      "max_output_tokens": 128,
+      "price": {
+       "asset": "USD",
+       "input": "1",
+       "cached": "1",
+       "cache_write": "1",
+       "output": "1",
+       "per": 1
+      },
+      "reasoning": {
+       "levels": "low",
+       "wire": "openai.reasoning.effort"
+      }
+     }
+    ]
+   },
+   "expect": {
+    "error": "invalid_request"
+   }
+  },
+  {
+   "name": "rejects duplicate",
+   "input": {
+    "id": "chat",
+    "version": 1,
+    "mode": "tier",
+    "tier": "chat/low",
+    "regions": [
+     "test"
+    ],
+    "required_labels": [],
+    "price": {
+     "asset": "credit:demo",
+     "input": "2",
+     "cached": "1",
+     "cache_write": "2",
+     "output": "3",
+     "per": 1
+    },
+    "max_attempts": 2,
+    "max_provider_cost": "10000",
+    "max_output_tokens": 128,
+    "weights": {
+     "cost": 1,
+     "latency": 0,
+     "reliability": 0,
+     "quality": 0
+    },
+    "cost_scale": "10000",
+    "latency_scale_ms": 1000,
+    "offerings": [
+     {
+      "id": "a",
+      "provider": "ok",
+      "model": "mock-model",
+      "upstream_model": "mock-model",
+      "region": "test",
+      "labels": [],
+      "enabled": true,
+      "source": "byok",
+      "max_input_tokens": 1024,
+      "max_output_tokens": 128,
+      "price": {
+       "asset": "USD",
+       "input": "1",
+       "cached": "1",
+       "cache_write": "1",
+       "output": "1",
+       "per": 1
+      },
+      "rejects": [
+       "temperature",
+       "temperature"
+      ]
+     }
+    ]
+   },
+   "expect": {
+    "error": "invalid_request"
+   }
+  },
+  {
+   "name": "rejects unknown parameter",
+   "input": {
+    "id": "chat",
+    "version": 1,
+    "mode": "tier",
+    "tier": "chat/low",
+    "regions": [
+     "test"
+    ],
+    "required_labels": [],
+    "price": {
+     "asset": "credit:demo",
+     "input": "2",
+     "cached": "1",
+     "cache_write": "2",
+     "output": "3",
+     "per": 1
+    },
+    "max_attempts": 2,
+    "max_provider_cost": "10000",
+    "max_output_tokens": 128,
+    "weights": {
+     "cost": 1,
+     "latency": 0,
+     "reliability": 0,
+     "quality": 0
+    },
+    "cost_scale": "10000",
+    "latency_scale_ms": 1000,
+    "offerings": [
+     {
+      "id": "a",
+      "provider": "ok",
+      "model": "mock-model",
+      "upstream_model": "mock-model",
+      "region": "test",
+      "labels": [],
+      "enabled": true,
+      "source": "byok",
+      "max_input_tokens": 1024,
+      "max_output_tokens": 128,
+      "price": {
+       "asset": "USD",
+       "input": "1",
+       "cached": "1",
+       "cache_write": "1",
+       "output": "1",
+       "per": 1
+      },
+      "rejects": [
+       "top_k"
+      ]
+     }
+    ]
+   },
+   "expect": {
+    "error": "invalid_request"
+   }
+  },
+  {
+   "name": "rejects a control that is not sampling",
+   "input": {
+    "id": "chat",
+    "version": 1,
+    "mode": "tier",
+    "tier": "chat/low",
+    "regions": [
+     "test"
+    ],
+    "required_labels": [],
+    "price": {
+     "asset": "credit:demo",
+     "input": "2",
+     "cached": "1",
+     "cache_write": "2",
+     "output": "3",
+     "per": 1
+    },
+    "max_attempts": 2,
+    "max_provider_cost": "10000",
+    "max_output_tokens": 128,
+    "weights": {
+     "cost": 1,
+     "latency": 0,
+     "reliability": 0,
+     "quality": 0
+    },
+    "cost_scale": "10000",
+    "latency_scale_ms": 1000,
+    "offerings": [
+     {
+      "id": "a",
+      "provider": "ok",
+      "model": "mock-model",
+      "upstream_model": "mock-model",
+      "region": "test",
+      "labels": [],
+      "enabled": true,
+      "source": "byok",
+      "max_input_tokens": 1024,
+      "max_output_tokens": 128,
+      "price": {
+       "asset": "USD",
+       "input": "1",
+       "cached": "1",
+       "cache_write": "1",
+       "output": "1",
+       "per": 1
+      },
+      "rejects": [
+       "stop"
+      ]
+     }
+    ]
+   },
+   "expect": {
+    "error": "invalid_request"
+   }
+  },
+  {
+   "name": "rejects uppercase",
+   "input": {
+    "id": "chat",
+    "version": 1,
+    "mode": "tier",
+    "tier": "chat/low",
+    "regions": [
+     "test"
+    ],
+    "required_labels": [],
+    "price": {
+     "asset": "credit:demo",
+     "input": "2",
+     "cached": "1",
+     "cache_write": "2",
+     "output": "3",
+     "per": 1
+    },
+    "max_attempts": 2,
+    "max_provider_cost": "10000",
+    "max_output_tokens": 128,
+    "weights": {
+     "cost": 1,
+     "latency": 0,
+     "reliability": 0,
+     "quality": 0
+    },
+    "cost_scale": "10000",
+    "latency_scale_ms": 1000,
+    "offerings": [
+     {
+      "id": "a",
+      "provider": "ok",
+      "model": "mock-model",
+      "upstream_model": "mock-model",
+      "region": "test",
+      "labels": [],
+      "enabled": true,
+      "source": "byok",
+      "max_input_tokens": 1024,
+      "max_output_tokens": 128,
+      "price": {
+       "asset": "USD",
+       "input": "1",
+       "cached": "1",
+       "cache_write": "1",
+       "output": "1",
+       "per": 1
+      },
+      "rejects": [
+       "TEMPERATURE"
+      ]
+     }
+    ]
+   },
+   "expect": {
+    "error": "invalid_request"
+   }
+  },
+  {
+   "name": "rejects as string",
+   "input": {
+    "id": "chat",
+    "version": 1,
+    "mode": "tier",
+    "tier": "chat/low",
+    "regions": [
+     "test"
+    ],
+    "required_labels": [],
+    "price": {
+     "asset": "credit:demo",
+     "input": "2",
+     "cached": "1",
+     "cache_write": "2",
+     "output": "3",
+     "per": 1
+    },
+    "max_attempts": 2,
+    "max_provider_cost": "10000",
+    "max_output_tokens": 128,
+    "weights": {
+     "cost": 1,
+     "latency": 0,
+     "reliability": 0,
+     "quality": 0
+    },
+    "cost_scale": "10000",
+    "latency_scale_ms": 1000,
+    "offerings": [
+     {
+      "id": "a",
+      "provider": "ok",
+      "model": "mock-model",
+      "upstream_model": "mock-model",
+      "region": "test",
+      "labels": [],
+      "enabled": true,
+      "source": "byok",
+      "max_input_tokens": 1024,
+      "max_output_tokens": 128,
+      "price": {
+       "asset": "USD",
+       "input": "1",
+       "cached": "1",
+       "cache_write": "1",
+       "output": "1",
+       "per": 1
+      },
+      "rejects": "temperature"
+     }
+    ]
+   },
+   "expect": {
+    "error": "invalid_request"
+   }
+  },
+  {
+   "name": "rejects null",
+   "input": {
+    "id": "chat",
+    "version": 1,
+    "mode": "tier",
+    "tier": "chat/low",
+    "regions": [
+     "test"
+    ],
+    "required_labels": [],
+    "price": {
+     "asset": "credit:demo",
+     "input": "2",
+     "cached": "1",
+     "cache_write": "2",
+     "output": "3",
+     "per": 1
+    },
+    "max_attempts": 2,
+    "max_provider_cost": "10000",
+    "max_output_tokens": 128,
+    "weights": {
+     "cost": 1,
+     "latency": 0,
+     "reliability": 0,
+     "quality": 0
+    },
+    "cost_scale": "10000",
+    "latency_scale_ms": 1000,
+    "offerings": [
+     {
+      "id": "a",
+      "provider": "ok",
+      "model": "mock-model",
+      "upstream_model": "mock-model",
+      "region": "test",
+      "labels": [],
+      "enabled": true,
+      "source": "byok",
+      "max_input_tokens": 1024,
+      "max_output_tokens": 128,
+      "price": {
+       "asset": "USD",
+       "input": "1",
+       "cached": "1",
+       "cache_write": "1",
+       "output": "1",
+       "per": 1
+      },
+      "rejects": null
+     }
+    ]
+   },
+   "expect": {
+    "error": "invalid_request"
+   }
+  },
+  {
+   "name": "rejects not strings",
+   "input": {
+    "id": "chat",
+    "version": 1,
+    "mode": "tier",
+    "tier": "chat/low",
+    "regions": [
+     "test"
+    ],
+    "required_labels": [],
+    "price": {
+     "asset": "credit:demo",
+     "input": "2",
+     "cached": "1",
+     "cache_write": "2",
+     "output": "3",
+     "per": 1
+    },
+    "max_attempts": 2,
+    "max_provider_cost": "10000",
+    "max_output_tokens": 128,
+    "weights": {
+     "cost": 1,
+     "latency": 0,
+     "reliability": 0,
+     "quality": 0
+    },
+    "cost_scale": "10000",
+    "latency_scale_ms": 1000,
+    "offerings": [
+     {
+      "id": "a",
+      "provider": "ok",
+      "model": "mock-model",
+      "upstream_model": "mock-model",
+      "region": "test",
+      "labels": [],
+      "enabled": true,
+      "source": "byok",
+      "max_input_tokens": 1024,
+      "max_output_tokens": 128,
+      "price": {
+       "asset": "USD",
+       "input": "1",
+       "cached": "1",
+       "cache_write": "1",
+       "output": "1",
+       "per": 1
+      },
+      "rejects": [
+       1
+      ]
      }
     ]
    },
@@ -8117,6 +10088,246 @@
    }
   },
   {
+   "name": "reasoning minimal",
+   "input": {
+    "service": "chat",
+    "customer_id": "c1",
+    "payer_mode": "developer",
+    "input": {
+     "messages": [
+      {
+       "role": "user",
+       "content": "Hello"
+      }
+     ]
+    },
+    "limits": {
+     "max_output_tokens": 32,
+     "timeout_ms": 30000
+    },
+    "stream": false,
+    "reasoning": {
+     "effort": "minimal"
+    }
+   },
+   "expect": {
+    "ok": {
+     "service": "chat",
+     "customer_id": "c1",
+     "payer_mode": "developer",
+     "input": {
+      "messages": [
+       {
+        "role": "user",
+        "content": "Hello"
+       }
+      ]
+     },
+     "limits": {
+      "max_output_tokens": 32,
+      "timeout_ms": 30000
+     },
+     "reasoning": {
+      "effort": "minimal"
+     },
+     "stream": false
+    },
+    "canonical": "{\"customer_id\":\"c1\",\"input\":{\"messages\":[{\"content\":\"Hello\",\"role\":\"user\"}]},\"limits\":{\"max_output_tokens\":32,\"timeout_ms\":30000},\"payer_mode\":\"developer\",\"reasoning\":{\"effort\":\"minimal\"},\"service\":\"chat\",\"stream\":false}"
+   }
+  },
+  {
+   "name": "reasoning low",
+   "input": {
+    "service": "chat",
+    "customer_id": "c1",
+    "payer_mode": "developer",
+    "input": {
+     "messages": [
+      {
+       "role": "user",
+       "content": "Hello"
+      }
+     ]
+    },
+    "limits": {
+     "max_output_tokens": 32,
+     "timeout_ms": 30000
+    },
+    "stream": false,
+    "reasoning": {
+     "effort": "low"
+    }
+   },
+   "expect": {
+    "ok": {
+     "service": "chat",
+     "customer_id": "c1",
+     "payer_mode": "developer",
+     "input": {
+      "messages": [
+       {
+        "role": "user",
+        "content": "Hello"
+       }
+      ]
+     },
+     "limits": {
+      "max_output_tokens": 32,
+      "timeout_ms": 30000
+     },
+     "reasoning": {
+      "effort": "low"
+     },
+     "stream": false
+    },
+    "canonical": "{\"customer_id\":\"c1\",\"input\":{\"messages\":[{\"content\":\"Hello\",\"role\":\"user\"}]},\"limits\":{\"max_output_tokens\":32,\"timeout_ms\":30000},\"payer_mode\":\"developer\",\"reasoning\":{\"effort\":\"low\"},\"service\":\"chat\",\"stream\":false}"
+   }
+  },
+  {
+   "name": "reasoning medium",
+   "input": {
+    "service": "chat",
+    "customer_id": "c1",
+    "payer_mode": "developer",
+    "input": {
+     "messages": [
+      {
+       "role": "user",
+       "content": "Hello"
+      }
+     ]
+    },
+    "limits": {
+     "max_output_tokens": 32,
+     "timeout_ms": 30000
+    },
+    "stream": false,
+    "reasoning": {
+     "effort": "medium"
+    }
+   },
+   "expect": {
+    "ok": {
+     "service": "chat",
+     "customer_id": "c1",
+     "payer_mode": "developer",
+     "input": {
+      "messages": [
+       {
+        "role": "user",
+        "content": "Hello"
+       }
+      ]
+     },
+     "limits": {
+      "max_output_tokens": 32,
+      "timeout_ms": 30000
+     },
+     "reasoning": {
+      "effort": "medium"
+     },
+     "stream": false
+    },
+    "canonical": "{\"customer_id\":\"c1\",\"input\":{\"messages\":[{\"content\":\"Hello\",\"role\":\"user\"}]},\"limits\":{\"max_output_tokens\":32,\"timeout_ms\":30000},\"payer_mode\":\"developer\",\"reasoning\":{\"effort\":\"medium\"},\"service\":\"chat\",\"stream\":false}"
+   }
+  },
+  {
+   "name": "reasoning high",
+   "input": {
+    "service": "chat",
+    "customer_id": "c1",
+    "payer_mode": "developer",
+    "input": {
+     "messages": [
+      {
+       "role": "user",
+       "content": "Hello"
+      }
+     ]
+    },
+    "limits": {
+     "max_output_tokens": 32,
+     "timeout_ms": 30000
+    },
+    "stream": false,
+    "reasoning": {
+     "effort": "high"
+    }
+   },
+   "expect": {
+    "ok": {
+     "service": "chat",
+     "customer_id": "c1",
+     "payer_mode": "developer",
+     "input": {
+      "messages": [
+       {
+        "role": "user",
+        "content": "Hello"
+       }
+      ]
+     },
+     "limits": {
+      "max_output_tokens": 32,
+      "timeout_ms": 30000
+     },
+     "reasoning": {
+      "effort": "high"
+     },
+     "stream": false
+    },
+    "canonical": "{\"customer_id\":\"c1\",\"input\":{\"messages\":[{\"content\":\"Hello\",\"role\":\"user\"}]},\"limits\":{\"max_output_tokens\":32,\"timeout_ms\":30000},\"payer_mode\":\"developer\",\"reasoning\":{\"effort\":\"high\"},\"service\":\"chat\",\"stream\":false}"
+   }
+  },
+  {
+   "name": "reasoning xhigh",
+   "input": {
+    "service": "chat",
+    "customer_id": "c1",
+    "payer_mode": "developer",
+    "input": {
+     "messages": [
+      {
+       "role": "user",
+       "content": "Hello"
+      }
+     ]
+    },
+    "limits": {
+     "max_output_tokens": 32,
+     "timeout_ms": 30000
+    },
+    "stream": false,
+    "reasoning": {
+     "effort": "xhigh"
+    }
+   },
+   "expect": {
+    "ok": {
+     "service": "chat",
+     "customer_id": "c1",
+     "payer_mode": "developer",
+     "input": {
+      "messages": [
+       {
+        "role": "user",
+        "content": "Hello"
+       }
+      ]
+     },
+     "limits": {
+      "max_output_tokens": 32,
+      "timeout_ms": 30000
+     },
+     "reasoning": {
+      "effort": "xhigh"
+     },
+     "stream": false
+    },
+    "canonical": "{\"customer_id\":\"c1\",\"input\":{\"messages\":[{\"content\":\"Hello\",\"role\":\"user\"}]},\"limits\":{\"max_output_tokens\":32,\"timeout_ms\":30000},\"payer_mode\":\"developer\",\"reasoning\":{\"effort\":\"xhigh\"},\"service\":\"chat\",\"stream\":false}"
+   }
+  },
+  {
    "name": "structured schema invalid",
    "input": {
     "service": "chat",
@@ -10435,6 +12646,216 @@
      "timeout_ms": 30000
     },
     "stream": null
+   },
+   "expect": {
+    "error": "invalid_request"
+   }
+  },
+  {
+   "name": "reasoning unknown effort",
+   "input": {
+    "service": "chat",
+    "customer_id": "c1",
+    "payer_mode": "developer",
+    "input": {
+     "messages": [
+      {
+       "role": "user",
+       "content": "Hello"
+      }
+     ]
+    },
+    "limits": {
+     "max_output_tokens": 32,
+     "timeout_ms": 30000
+    },
+    "stream": false,
+    "reasoning": {
+     "effort": "max"
+    }
+   },
+   "expect": {
+    "error": "invalid_request"
+   }
+  },
+  {
+   "name": "reasoning effort uppercase",
+   "input": {
+    "service": "chat",
+    "customer_id": "c1",
+    "payer_mode": "developer",
+    "input": {
+     "messages": [
+      {
+       "role": "user",
+       "content": "Hello"
+      }
+     ]
+    },
+    "limits": {
+     "max_output_tokens": 32,
+     "timeout_ms": 30000
+    },
+    "stream": false,
+    "reasoning": {
+     "effort": "HIGH"
+    }
+   },
+   "expect": {
+    "error": "invalid_request"
+   }
+  },
+  {
+   "name": "reasoning missing effort",
+   "input": {
+    "service": "chat",
+    "customer_id": "c1",
+    "payer_mode": "developer",
+    "input": {
+     "messages": [
+      {
+       "role": "user",
+       "content": "Hello"
+      }
+     ]
+    },
+    "limits": {
+     "max_output_tokens": 32,
+     "timeout_ms": 30000
+    },
+    "stream": false,
+    "reasoning": {}
+   },
+   "expect": {
+    "error": "invalid_request"
+   }
+  },
+  {
+   "name": "reasoning extra key",
+   "input": {
+    "service": "chat",
+    "customer_id": "c1",
+    "payer_mode": "developer",
+    "input": {
+     "messages": [
+      {
+       "role": "user",
+       "content": "Hello"
+      }
+     ]
+    },
+    "limits": {
+     "max_output_tokens": 32,
+     "timeout_ms": 30000
+    },
+    "stream": false,
+    "reasoning": {
+     "effort": "low",
+     "budget_tokens": 1024
+    }
+   },
+   "expect": {
+    "error": "invalid_request"
+   }
+  },
+  {
+   "name": "reasoning null",
+   "input": {
+    "service": "chat",
+    "customer_id": "c1",
+    "payer_mode": "developer",
+    "input": {
+     "messages": [
+      {
+       "role": "user",
+       "content": "Hello"
+      }
+     ]
+    },
+    "limits": {
+     "max_output_tokens": 32,
+     "timeout_ms": 30000
+    },
+    "stream": false,
+    "reasoning": null
+   },
+   "expect": {
+    "error": "invalid_request"
+   }
+  },
+  {
+   "name": "reasoning as string",
+   "input": {
+    "service": "chat",
+    "customer_id": "c1",
+    "payer_mode": "developer",
+    "input": {
+     "messages": [
+      {
+       "role": "user",
+       "content": "Hello"
+      }
+     ]
+    },
+    "limits": {
+     "max_output_tokens": 32,
+     "timeout_ms": 30000
+    },
+    "stream": false,
+    "reasoning": "high"
+   },
+   "expect": {
+    "error": "invalid_request"
+   }
+  },
+  {
+   "name": "reasoning with reasoning_effort",
+   "input": {
+    "service": "chat",
+    "customer_id": "c1",
+    "payer_mode": "developer",
+    "input": {
+     "messages": [
+      {
+       "role": "user",
+       "content": "Hello"
+      }
+     ]
+    },
+    "limits": {
+     "max_output_tokens": 32,
+     "timeout_ms": 30000
+    },
+    "stream": false,
+    "reasoning": {
+     "effort": "high"
+    },
+    "reasoning_effort": "high"
+   },
+   "expect": {
+    "error": "invalid_request"
+   }
+  },
+  {
+   "name": "reasoning_effort xhigh",
+   "input": {
+    "service": "chat",
+    "customer_id": "c1",
+    "payer_mode": "developer",
+    "input": {
+     "messages": [
+      {
+       "role": "user",
+       "content": "Hello"
+      }
+     ]
+    },
+    "limits": {
+     "max_output_tokens": 32,
+     "timeout_ms": 30000
+    },
+    "stream": false,
+    "reasoning_effort": "xhigh"
    },
    "expect": {
     "error": "invalid_request"

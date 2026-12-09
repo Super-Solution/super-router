@@ -32,7 +32,7 @@
 
 | Method / path | Scope | 說明 |
 | --- | --- | --- |
-| `GET /v1/services` | invoke | 可呼叫的已發布 Services，不暴露管理設定與成本 |
+| `GET /v1/services` | invoke | 可呼叫的已發布 Services，不暴露管理設定與成本；含 `reasoning.levels`（見 3.1.1） |
 | `GET /v1/services/{id}` | invoke | 能力、輸入限制、售價摘要、active version。設計項目，尚未實作：四個伺服器只有清單 `GET /v1/services`，單一 Service 回 404 |
 | `GET /v1/models` | invoke | 已授權的公開模型資訊。只有 Super Router Cloud 提供；自架的四個伺服器（TypeScript、Go、Rust、Python）沒有這個端點，回 404 |
 | `POST /v1/inferences` | invoke | 執行 Service，支援 JSON／SSE |
@@ -74,6 +74,33 @@
 提示快取（`conformance/contracts.v1.json`、`conformance/tools.v1.json`）：請求可帶 `cache: {"mode": "auto" | "none"}`（不接受其他欄位，沒有 `ttl`）。這是提示，不是 capability：`auto` 只對有明確開關的 provider 生效，目前只有 Anthropic Messages，它會在上游請求頂層加 `cache_control: {"type": "ephemeral"}`（5 分鐘；依 Anthropic 官方文件，快取至最後一個可快取區塊，首次寫入為輸入價的 1.25 倍、讀取為 0.1 倍）；OpenAI 與 Gemini 本來就自動快取，不送任何東西。省略 `cache` 或 `none` 時完全不送，**預設為關閉**，因此沒有人會在不知情下付寫入費；這個預設值（開或關）是 owner 的決定，改它不需要改契約。計費沿用既有的 `cache_write` 與 `cached` meter（預留上限本來就取輸入、快取讀取、快取寫入三者的最高費率，所以預留夠用）。**不含** 1 小時快取（它需要第五個 meter，會動 `Meters`、`charge()` 與 `pricing.v1.json`，等 owner 決定）。自動快取在 Amazon Bedrock 上會被上游以 400 拒絕，所以只適用 Anthropic 自家 API。以上同樣只用固定的測試資料驗證，未對真實上游驗證。
 
 輸出與逾時上限：`limits.max_output_tokens`、offering 與 Service 的 `max_output_tokens` 上限為 131072（原為 8192，無法上架 128,000 token 輸出的模型）；`limits.timeout_ms` 上限為 600000（原為 120000，超過兩分鐘的推理串流會被切斷）。實際生效的仍是 Service 與 offering 自己設定的值，這只是契約的天花板。
+
+### 3.1.1 推理強度 `reasoning`
+
+Invocation 可帶選填 `"reasoning": {"effort": "minimal" | "low" | "medium" | "high" | "xhigh"}`（strict object）。未知 effort、多餘欄位、`null` 皆回 400 `invalid_request`。省略時行為完全不變：router 不注入預設值，adapter 也不送任何推理欄位，canonical JSON 與冪等摘要不變。四個資料平面（TypeScript、Go、Rust、Python）行為相同。
+
+它與 3.1 的頂層 `reasoning_effort`（`low`、`medium`、`high`，provider 的 capability）並存，兩者互斥：同時帶兩個回 400 `invalid_request`。`reasoning_effort` 行為不變（只有宣告該 capability 的 provider 承載，目前是 OpenAI Responses）；`reasoning.effort` 由 offering 資料決定可用等級，Anthropic 也能承載。兩者在 OpenAI 寫到同一個 `reasoning.effort` 欄位。
+
+哪些 effort 可用是 offering 上的資料，不是程式裡的模型名稱判斷。Offering 可帶選填 `reasoning`：
+
+```json
+"reasoning": {"levels": ["low", "medium", "high"], "default": "medium", "wire": "openai.reasoning.effort"}
+```
+
+- `levels`：非空、不重複的 effort 陣列；`default`（選填）必須在 `levels` 內，只是記錄上游未指定時的預設，router 不會代送。
+- `wire`：adapter 寫入 effort 的位置，`openai.reasoning.effort`（OpenAI Responses `reasoning.effort`）、`anthropic.output_config.effort`（Anthropic Messages：`thinking: {"type": "adaptive"}` 加 `output_config.effort`，不送 `budget_tokens`；與 structured output 的 `output_config.format` 合併在同一個 `output_config`，與 `cache_control` 並存）、`openai_chat.reasoning_effort`、`gemini.thinking_level`（Gemini generateContent：`generationConfig.thinkingConfig.thinkingLevel`，值為原樣的 effort，不依模型換算、不送 `thinkingBudget`；與 structured output 的 `responseMimeType`／`responseJsonSchema` 及 sampling 欄位合併在同一個 `generationConfig`。由 Rust、Go 的 Gemini provider 服務；TypeScript 與 Python 沒有 Gemini provider）。`openai_chat.reasoning_effort` 目前沒有 adapter 服務，帶 effort 路由到它會回 422。
+
+Routing：帶 `reasoning` 時，沒有 `reasoning` capability 或 `levels` 不含該 effort 的 offering 以 `reasoning_unsupported` 排除（順序在 `output_limit` 之後、`meter_limit` 與 `budget_exceeded` 之前；Rust、Go 的 `structured_output_unsupported` 排在它之後）。沒有候選且有任一 offering 因 `reasoning_unsupported` 被排除時回 422 `unsupported_capability`，`message` 寫出被拒的 effort；不做最近等級的對應。
+
+Anthropic 開啟 thinking 時限制 sampling：`temperature` 不可送（任何值），`top_p` 只能在 0.95 到 1 之間（`top_k` 也不可送，本契約沒有 `top_k`）。Anthropic adapter 只在帶 `reasoning` 時送 thinking，所以這個檢查只在帶 `reasoning` 時生效：`wire` 為 `anthropic.output_config.effort` 的 offering，若請求帶 `sampling.temperature` 或小於 0.95 的 `sampling.top_p`，以 `reasoning_sampling_conflict` 排除（在 `reasoning_unsupported` 與 `parameter_rejected` 之後），其他 wire 的 offering 照常可以服務這個請求。依 wire 判斷，不看模型名稱。沒有候選且有任一 offering 因 `reasoning_sampling_conflict` 被排除時回 422 `unsupported_capability`（這是只在 thinking 開啟時才有的限制，所以歸在 capability），`message` 寫出參數與 effort，例如 `sampling parameter "temperature" is not supported with reasoning effort "high" by any eligible offering of this service`，或 `sampling parameter "top_p" below 0.95 ...`；兩者都有時寫 `temperature`。這個 message 優先於 `reasoning_unsupported` 的 message。較新的 Claude 模型不論是否開啟 thinking 都拒絕非預設的 sampling，這屬於個別模型的限制，由 offering 的 `rejects` 資料表達（見下段）；沒有寫 `rejects` 的 offering 仍由上游以 400 拒絕。依據：<https://platform.claude.com/docs/en/build-with-claude/thinking>（Limits and feature compatibility，Sampling parameters）。
+
+Anthropic 開啟 thinking 時也不接受強制呼叫工具：`tool_choice` 為 `"required"`（對應 Anthropic 的 `any`）或指名某個工具時，上游回 400，只有 `auto` 與 `none` 可以。因為 Anthropic adapter 在帶 `reasoning` 時一律送 `thinking: {type: "adaptive"}`，所以 `wire` 為 `anthropic.output_config.effort` 的 offering，在請求帶 `reasoning` 且強制呼叫工具時，以 `reasoning_tool_choice_conflict` 排除（順序在 `reasoning_sampling_conflict` 之後；其他 wire 的 offering 照常可以服務這個請求，沒有 `reasoning` 時也不受影響）。依 wire 判斷，不看模型名稱。沒有候選且有任一 offering 因 `reasoning_tool_choice_conflict` 被排除時回 422 `unsupported_capability`，`message` 為 `a forced tool choice is not supported with reasoning effort "<effort>" by any eligible offering of this service`；優先於 `reasoning_unsupported` 的 message，但在 `reasoning_sampling_conflict` 的 message 之後（同一請求兩者都衝突時，先排除的是 sampling）。Python 後端拒絕 tools（見各後端差異），所以只有路由函式帶這條規則，請求在解析階段就回 400。依據：<https://platform.claude.com/docs/en/build-with-claude/extended-thinking>（Feature compatibility）。
+
+Offering 可帶選填 `rejects`：該模型一律拒絕的 sampling 控制項，取值 `temperature`、`top_p`（本契約可承載、且模型可能拒絕的 sampling 控制項），不重複，空陣列表示不拒絕任何項目；未知值、重複、`null` 或非陣列回 400 `invalid_request`。這是 offering 上的資料，不由模型名稱推斷，與 Super Router Cloud 的 `rejects` 同名同義。請求設定了 offering `rejects` 中的任一控制項（不論值為何、不論是否帶 `reasoning`）時，該 offering 以 `parameter_rejected` 排除，順序在 `reasoning_unsupported` 之後、`reasoning_sampling_conflict` 之前（Rust、Go 的 `structured_output_unsupported` 排在它們之後）。沒有候選且有任一 offering 因 `parameter_rejected` 被排除時回 422 `unsupported_parameter`，`details` 為 `{"parameter": "<名稱>"}`（依排除順序第一個這樣的 offering，取它 `rejects` 中依序第一個被請求設定的控制項），`message` 例如 `sampling parameter "temperature" is not accepted by any eligible offering of this service`。`unsupported_parameter` 優先於所有 `unsupported_capability`（`reasoning_sampling_conflict`、`reasoning_tool_choice_conflict`、`reasoning_unsupported`）：被拒的 offering 已通過前面所有檢查（包含 effort），擋住請求的是這個控制項。路由器不會刪掉或改寫該控制項。`GET /v1/services` 不列出 `rejects`。
+
+通過 provider capability 篩選（`capability_unsupported`）的候選中，若有任一個所屬 provider adapter 不服務該 offering 的 `wire`，也在預留前回 422 `unsupported_capability`（這是設定錯誤，Rust、Go 即使該 offering 正在健康冷卻中也照樣拒絕）。
+
+`GET /v1/services` 的每個 service 帶 `reasoning: {"levels": [...]}`：所有啟用 offering 都接受的 effort 交集，依 effort 由低到高排列。只要有一個啟用 offering 沒有 `reasoning` capability、沒有啟用 offering，或交集為空，就省略此欄位，因為這時有些 effort 會被部分 offering 拒絕。
 
 ### 3.2 成功回應
 
@@ -201,12 +228,12 @@ Publish 需驗證同租戶 references、能力、價格 asset、有限預算與�
 | 404 | resource_not_found | 跨租戶物件亦回 404，避免枚舉 |
 | 402 | insufficient_balance、budget_exceeded | 不發送上游；不自動換帳戶 |
 | 409 | idempotency_conflict、state_conflict | 查詢既有資源 |
-| 422 | unsupported_capability、no_eligible_offering | 修改能力／政策，不盲目重試 |
+| 422 | unsupported_capability、unsupported_parameter、no_eligible_offering | 修改能力／政策或拿掉被拒的參數，不盲目重試 |
 | 429 | window_limit_reached | 訂閱的時段或每週額度用完；`details.resets_at` 是重置時間，`retryable` 說明等到重置是否有用；相同邏輯請求保持 key |
 | 502 | upstream_failed | 是否可重試由確定執行狀態決定 |
 | 503 | provider_unavailable、execution_unknown | `provider_unavailable`：沒有可用的供應轉接器；`execution_unknown`：結果不確定；兩者都保持 key，回應附 request ID 時先查 request 狀態，可能仍 pending |
 
-固定政策無候選回 422；暫時全部供應不可用回 503。Unknown 結果須附已有 request ID，不能因 HTTP 5xx 就認定未執行。
+`message` 只在伺服器有可讀說明時出現（目前為 `unsupported_capability` 的推理強度、thinking sampling 與強制工具呼叫拒絕，以及 `unsupported_parameter`）；`details` 只在有結構化事實時出現（目前為 `window_limit_reached` 與 `unsupported_parameter` 的 `parameter`）。固定政策無候選回 422；暫時全部供應不可用回 503。Unknown 結果須附已有 request ID，不能因 HTTP 5xx 就認定未執行。
 
 ## 6. 付款 ingress 與事件
 

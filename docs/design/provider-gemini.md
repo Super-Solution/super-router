@@ -30,6 +30,7 @@ sees the same four disjoint meters: `input` (uncached), `cached`, `cache_write`,
 | `tool_choice` | `toolConfig.functionCallingConfig`: `auto` → `AUTO`, `none` → `NONE`, `required` → `ANY`, `{name}` → `ANY` + `allowedFunctionNames` |
 | image part | `inlineData {mimeType, data}` for `data:` URLs. A link is refused (`request_invalid`): Gemini fetches only its own file URIs |
 | `max_output_tokens` | `generationConfig.maxOutputTokens` |
+| `reasoning.effort` (offering wire `gemini.thinking_level`) | `generationConfig.thinkingConfig.thinkingLevel`, the effort unchanged (no per-model mapping; which levels a model accepts is the offering's `reasoning.levels`). `thinkingBudget` is never sent: the API refuses it beside `thinkingLevel`. Merged with the other `generationConfig` fields. Sources: <https://ai.google.dev/gemini-api/docs/thinking>, <https://ai.google.dev/api/generate-content> |
 | `response_format` (`json_schema`) | `generationConfig.responseMimeType: "application/json"` and `responseJsonSchema` (the schema as written). The API has no place for the schema's name or description, so they are dropped; a schema is always enforced (the contract refuses `strict: false`). Known limit: some models refuse a JSON response type together with function calling; that is the upstream's `400`, a request refusal that stops the call |
 
 Everything the upstream would reject (bad model name, non-object arguments, unknown tool result, link image) is refused
@@ -135,8 +136,9 @@ uses it names `"provider": "x"`.
   `response_format` (`ProviderCapabilities.structured_output`, default false) and refuses with `422
   unsupported_capability`, before anything is reserved, when no candidate's provider does; OpenAI and Anthropic stay
   false until their adapters write the schema. Not run against live Gemini.
-- Generation parameters beyond `maxOutputTokens` (temperature, thinking level or budget, safety settings), grounding
-  tools, audio and video parts, explicit-cache creation: not in the contracts. Safety settings and thinking controls
+- Generation parameters beyond `maxOutputTokens`, sampling, structured output and the thinking level (a thinking
+  budget, safety settings), grounding tools, audio and video parts, explicit-cache creation: not in the contracts. The
+  thinking level arrives as `reasoning.effort` on an offering with the `gemini.thinking_level` wire. Safety settings
   are the ones real traffic will ask for first; they are application policy, so they should arrive as optional
   provider options, not as FirstFa-specific fields.
 - Modality-specific prices (Gemini bills audio input higher than text) need the per-modality token counts in

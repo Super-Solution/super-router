@@ -22,7 +22,7 @@ use axum::http::{header, HeaderMap, HeaderValue, Method, StatusCode};
 use axum::response::Response;
 use serde::Deserialize;
 use serde_json::{json, Map, Value};
-use super_router_contracts::{parse_invocation, parse_service, Principal, StreamEvent};
+use super_router_contracts::{parse_invocation, parse_service, Principal, Service, StreamEvent, REASONING_LEVELS};
 use super_router_router::{
     publish_credit_rate_version, Authenticator, DataStore, Emit, EmitClosed, InferError, InferResult, Router, StoreResult,
 };
@@ -95,6 +95,15 @@ fn header_text<'a>(headers: &'a HeaderMap, name: &str) -> &'a str {
     headers.get(name).and_then(|v| v.to_str().ok()).unwrap_or("")
 }
 
+/// The reasoning levels every enabled offering accepts, in effort order, or `None` when the service has no enabled
+/// offering, an enabled offering has no reasoning capability, or no level is shared: then some effort would be refused
+/// by part of the pool. Downgrade offerings are not counted, as in the Go server.
+fn service_reasoning(s: &Service) -> Option<Vec<&'static str>> {
+    let enabled: Vec<_> = s.offerings.iter().filter(|o| o.enabled).map(|o| o.reasoning.as_ref()).collect::<Option<_>>()?;
+    let levels: Vec<_> = REASONING_LEVELS.into_iter().filter(|e| !enabled.is_empty() && enabled.iter().all(|r| r.accepts(e))).collect();
+    (!levels.is_empty()).then_some(levels)
+}
+
 fn require(p: &Principal, scope: &str) -> Result<(), ApiError> {
     if p.has_scope(scope) {
         Ok(())
@@ -132,6 +141,9 @@ impl Shared {
                         entry.insert("tier".into(), json!(s.tier));
                     }
                     entry.insert("max_output_tokens".into(), json!(s.max_output_tokens));
+                    if let Some(levels) = service_reasoning(&s) {
+                        entry.insert("reasoning".into(), json!({ "levels": levels }));
+                    }
                     entry.insert("price".into(), serde_json::to_value(&s.price).unwrap_or(Value::Null));
                     Value::Object(entry)
                 })

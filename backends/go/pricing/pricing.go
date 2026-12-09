@@ -39,6 +39,8 @@ type RouterError struct {
 	Retryable bool
 	// Details are safe, customer-visible facts about the refusal, such as which window and when it resets.
 	Details map[string]any
+	// Message is an optional human-readable explanation, sent as error.message.
+	Message string
 }
 
 func (e *RouterError) Error() string { return e.Code }

@@ -221,6 +221,98 @@ pub struct DowngradePolicy {
     pub offerings: Vec<Offering>,
 }
 
+/// The levels of [`Reasoning::effort`], from least to most. Wider than [`Invocation::reasoning_effort`] (`low`, `medium`
+/// or `high`), which stays as it was.
+pub const REASONING_LEVELS: [&str; 5] = ["minimal", "low", "medium", "high", "xhigh"];
+
+/// Where an adapter may write the effort on a vendor's wire.
+pub const REASONING_WIRES: [&str; 4] =
+    ["openai.reasoning.effort", "anthropic.output_config.effort", "openai_chat.reasoning_effort", "gemini.thinking_level"];
+
+/// Which reasoning efforts an offering accepts, the upstream default when none is sent, and where the adapter writes
+/// the effort. It is data on the offering, never derived from a model name.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ReasoningCapability {
+    pub levels: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub default: Option<String>,
+    pub wire: String,
+}
+
+impl ReasoningCapability {
+    /// Whether the capability lists an effort.
+    pub fn accepts(&self, effort: &str) -> bool {
+        self.levels.iter().any(|l| l == effort)
+    }
+}
+
+/// The sampling controls an offering may refuse (`Offering::rejects`).
+pub const SAMPLING_PARAMS: [&str; 2] = ["temperature", "top_p"];
+
+/// `rejects` with known names and no repeats.
+pub fn valid_rejects(rejects: &[String]) -> bool {
+    let mut seen = std::collections::BTreeSet::new();
+    rejects.iter().all(|p| SAMPLING_PARAMS.contains(&p.as_str()) && seen.insert(p.as_str()))
+}
+
+/// The wire whose adapter turns thinking on with the effort: the Anthropic adapter sends `thinking: {type: "adaptive"}`
+/// next to `output_config.effort`, and only when the request carries `reasoning`.
+pub const THINKING_WIRE: &str = "anthropic.output_config.effort";
+
+/// The sampling control a request with `reasoning` cannot send on [`THINKING_WIRE`], if any. While thinking is on,
+/// Anthropic refuses `temperature` (any value) and accepts `top_p` only from 0.95 to 1 (the contract has no `top_k`,
+/// which thinking also refuses). Newer models refuse any non-default sampling with or without thinking; that is
+/// per-model and stays the upstream's 400. Keyed on the wire, never on a model name.
+/// <https://platform.claude.com/docs/en/build-with-claude/thinking> ("Limits and feature compatibility", "Sampling
+/// parameters"); <https://platform.claude.com/docs/en/build-with-claude/extended-thinking>;
+/// <https://platform.claude.com/docs/en/build-with-claude/effort>
+pub fn thinking_sampling_conflict(input: &Invocation) -> Option<&'static str> {
+    let s = input.sampling.as_ref()?;
+    if s.temperature.is_some() {
+        return Some("temperature");
+    }
+    if s.top_p.is_some_and(|p| p < 0.95) {
+        return Some("top_p");
+    }
+    None
+}
+
+/// Whether the call forces a tool (`tool_choice` `"required"` or a named tool). Anthropic refuses thinking together with
+/// a forced tool choice and the Anthropic adapter turns adaptive thinking on with every effort, so [`THINKING_WIRE`]
+/// offerings cannot serve such a call. Keyed on the wire, never on a model name.
+/// <https://platform.claude.com/docs/en/build-with-claude/extended-thinking> (Feature compatibility)
+pub fn forces_tool_choice(input: &Invocation) -> bool {
+    match &input.input.tool_choice {
+        Some(crate::ToolChoice::Name(_)) => true,
+        Some(crate::ToolChoice::Mode(m)) => m == "required",
+        None => false,
+    }
+}
+
+/// The 422 message when no offering is left because of [`forces_tool_choice`].
+pub fn thinking_tool_choice_message(input: &Invocation) -> String {
+    let effort = input.reasoning.as_ref().map_or("", |r| r.effort.as_str());
+    format!("a forced tool choice is not supported with reasoning effort \"{effort}\" by any eligible offering of this service")
+}
+
+/// The 422 message when no offering is left because of [`thinking_sampling_conflict`].
+pub fn thinking_sampling_message(input: &Invocation) -> String {
+    let effort = input.reasoning.as_ref().map_or("", |r| r.effort.as_str());
+    if thinking_sampling_conflict(input) == Some("temperature") {
+        format!("sampling parameter \"temperature\" is not supported with reasoning effort \"{effort}\" by any eligible offering of this service")
+    } else {
+        format!("sampling parameter \"top_p\" below 0.95 is not supported with reasoning effort \"{effort}\" by any eligible offering of this service")
+    }
+}
+
+/// Asks for a reasoning effort, routed to the offerings whose [`ReasoningCapability`] lists it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Reasoning {
+    pub effort: String,
+}
+
 /// One concrete model route a service can use.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -246,6 +338,12 @@ pub struct Offering {
     pub source: String,
     pub max_input_tokens: i64,
     pub max_output_tokens: i64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reasoning: Option<ReasoningCapability>,
+    /// Sampling controls this model refuses ([`SAMPLING_PARAMS`]): a call that sets one is not routed here
+    /// (`parameter_rejected`). `Some(vec![])` is kept as sent and refuses nothing.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rejects: Option<Vec<String>>,
     pub price: Price,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub latency_ms: Option<f64>,
@@ -262,6 +360,17 @@ impl Offering {
 
     pub fn label_evidence(&self, label: &str) -> Option<&LabelEvidence> {
         self.label_evidence.as_ref().and_then(|e| e.get(label))
+    }
+
+    /// The first sampling control the call sets that this offering refuses (`rejects`, in its order). It applies with
+    /// or without `reasoning`: the offering data says the model refuses the control outright.
+    pub fn rejected_param(&self, sampling: Option<&Sampling>) -> Option<&str> {
+        let s = sampling?;
+        self.rejects.as_deref()?.iter().map(String::as_str).find(|p| match *p {
+            "temperature" => s.temperature.is_some(),
+            "top_p" => s.top_p.is_some(),
+            _ => false,
+        })
     }
 }
 
@@ -442,9 +551,13 @@ pub struct Invocation {
     /// `None` when absent, so a request without it keeps its exact canonical form and digest.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sampling: Option<Sampling>,
-    /// `low`, `medium` or `high`.
+    /// `low`, `medium` or `high`: a provider capability. Exclusive with `reasoning`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reasoning_effort: Option<String>,
+    /// An effort from [`REASONING_LEVELS`], routed by offering data (`Offering::reasoning`). `None` when absent, so a
+    /// request without it keeps its exact canonical form and digest.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reasoning: Option<Reasoning>,
     /// Attribution labels: one to sixteen name/value pairs, never interpreted by the router.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub tags: Option<BTreeMap<String, String>>,
@@ -575,6 +688,13 @@ pub trait Provider: Send + Sync {
     /// refused before anything is reserved.
     fn capabilities(&self) -> ProviderCapabilities {
         ProviderCapabilities::default()
+    }
+
+    /// The reasoning wires this provider writes (`Offering::reasoning`'s `wire`). A request with `reasoning` routed to
+    /// an offering whose wire is not listed is refused with 422 `unsupported_capability` before anything is reserved.
+    /// The default serves none.
+    fn reasoning_wires(&self) -> &'static [&'static str] {
+        &[]
     }
 }
 

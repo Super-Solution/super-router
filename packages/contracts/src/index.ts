@@ -221,6 +221,51 @@ export const ResponseFormat = z
   })
   .strict();
 export type ResponseFormat = z.infer<typeof ResponseFormat>;
+/**
+ * The levels of `reasoning.effort`, from least to most. Wider than `ReasoningEffort` (the older top-level
+ * `reasoning_effort`, which stays as it was): which of these an offering accepts is data on the offering.
+ */
+export const ReasoningLevel = z.enum([
+  "minimal",
+  "low",
+  "medium",
+  "high",
+  "xhigh",
+]);
+export type ReasoningLevel = z.infer<typeof ReasoningLevel>;
+/** Where an adapter writes the effort on the vendor's wire. Data on the offering, never derived from a model name. */
+export const ReasoningWire = z.enum([
+  "openai.reasoning.effort",
+  "anthropic.output_config.effort",
+  "openai_chat.reasoning_effort",
+  "gemini.thinking_level",
+]);
+export type ReasoningWire = z.infer<typeof ReasoningWire>;
+/** What an offering accepts: the levels, the upstream default when none is sent, and the wire field. */
+export const ReasoningCapability = z
+  .object({
+    levels: z.array(ReasoningLevel).min(1),
+    default: ReasoningLevel.optional(),
+    wire: ReasoningWire,
+  })
+  .strict()
+  .superRefine((r, c) => {
+    if (new Set(r.levels).size !== r.levels.length)
+      c.addIssue({ code: "custom", message: "duplicate reasoning level" });
+    if (r.default !== undefined && !r.levels.includes(r.default))
+      c.addIssue({ code: "custom", message: "default not in levels" });
+  });
+export type ReasoningCapability = z.infer<typeof ReasoningCapability>;
+/** A sampling control an offering may refuse (`Offering.rejects`): the controls of `Sampling` a model can refuse. */
+export const SamplingParam = z.enum(["temperature", "top_p"]);
+export type SamplingParam = z.infer<typeof SamplingParam>;
+/**
+ * Sampling controls an offering refuses, with no repeats: a call that sets one is not routed there
+ * (`parameter_rejected`). Data on the offering, never derived from a model name.
+ */
+export const Rejects = z
+  .array(SamplingParam)
+  .refine((r) => new Set(r).size === r.length, "duplicate rejected parameter");
 export const Invocation = z
   .object({
     response_format: ResponseFormat.optional(),
@@ -261,9 +306,12 @@ export const Invocation = z
           .optional(),
       })
       .strict(),
-    // No defaults on these four: a request without them keeps its exact canonical form and idempotency digest.
+    // No defaults on these five: a request without them keeps its exact canonical form and idempotency digest.
     sampling: Sampling.optional(),
     reasoning_effort: ReasoningEffort.optional(),
+    // The effort as offering data: routed to offerings whose `reasoning.levels` hold it. Exclusive with
+    // `reasoning_effort`, which asks the provider directly.
+    reasoning: z.object({ effort: ReasoningLevel }).strict().optional(),
     tags: Tags.optional(),
     cache: Cache.optional(),
     stream: z.boolean().default(false),
@@ -278,6 +326,8 @@ export const Invocation = z
     if (task && (tools || choice)) issue("a task cannot declare tools");
     if (task && value.response_format)
       issue("a task cannot ask for structured output");
+    if (value.reasoning && value.reasoning_effort !== undefined)
+      issue("reasoning and reasoning_effort are exclusive");
     if (choice !== undefined && !tools) issue("tool_choice requires tools");
     if (typeof choice === "object" && !names.has(choice.name))
       issue("tool_choice names an undeclared tool");
@@ -345,6 +395,8 @@ export const Offering = z
     source: z.enum(["platform", "byok"]),
     max_input_tokens: z.number().int().min(1).max(1000000),
     max_output_tokens: z.number().int().min(1).max(MAX_OUTPUT_TOKENS),
+    reasoning: ReasoningCapability.optional(),
+    rejects: Rejects.optional(),
     price: Price,
     latency_ms: z.number().nonnegative().optional(),
     reliability: z.number().min(0).max(1).optional(),
@@ -435,6 +487,11 @@ export interface ProviderCapabilities {
 }
 export interface Provider {
   capabilities?: ProviderCapabilities;
+  /**
+   * The reasoning wires this adapter can write (`Offering.reasoning.wire`). A request with `reasoning` routed to an
+   * offering whose wire is not listed here is refused with 422 `unsupported_capability`. Omitted means none.
+   */
+  readonly reasoningWires?: readonly ReasoningWire[];
   invoke(
     input: Invocation,
     offering: Offering,
@@ -443,12 +500,15 @@ export interface Provider {
 }
 export class RouterError extends Error {
   request_id?: string;
+  /** `detail` is an optional human-readable explanation, sent as `error.message`. */
   constructor(
     public code: string,
     public status = 400,
     public retryable = false,
     /** Safe, customer-visible facts about the refusal (for example which window and when it resets). */
     public details?: Record<string, unknown>,
+    /** An optional human-readable explanation, sent as `error.message`. */
+    public explanation?: string,
   ) {
     super(code);
     this.name = "RouterError";

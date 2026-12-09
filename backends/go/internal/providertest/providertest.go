@@ -22,9 +22,11 @@ import (
 )
 
 type requestCase struct {
-	Name       string          `json:"name"`
-	Invocation json.RawMessage `json:"invocation"`
-	Body       json.RawMessage `json:"body"`
+	Name string `json:"name"`
+	// Offering, when set, replaces the file's shared offering for this case (a reasoning effort needs its wire).
+	Offering   *contracts.Offering `json:"offering"`
+	Invocation json.RawMessage     `json:"invocation"`
+	Body       json.RawMessage     `json:"body"`
 }
 
 type streamCase struct {
@@ -71,7 +73,11 @@ func RunFile(t *testing.T, path, section string, make func(baseURL string) contr
 	for _, c := range cases.Requests {
 		t.Run("request "+c.Name, func(t *testing.T) {
 			var body []byte
-			invoke(t, make, offering, c.Invocation, func(w http.ResponseWriter, r *http.Request) {
+			on := offering
+			if c.Offering != nil {
+				on = *c.Offering
+			}
+			invoke(t, make, on, c.Invocation, func(w http.ResponseWriter, r *http.Request) {
 				body, _ = io.ReadAll(r.Body)
 			})
 			if have, want := generic(t, body), generic(t, c.Body); !reflect.DeepEqual(have, want) {

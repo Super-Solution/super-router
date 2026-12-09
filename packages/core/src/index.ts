@@ -6,6 +6,8 @@ import {
   RouterError,
   ProviderError,
   invocationNeeds,
+  ReasoningWire,
+  type SamplingParam,
   type Principal,
   type Provider,
   type Offering,
@@ -219,6 +221,50 @@ export function canonical(value: unknown): string {
     );
   return JSON.stringify(value);
 }
+/**
+ * The wire whose adapter turns thinking on with the effort: the Anthropic adapter sends `thinking: {type: "adaptive"}`
+ * next to `output_config.effort`, and only when the request carries `reasoning`.
+ */
+export const THINKING_WIRE = "anthropic.output_config.effort";
+/**
+ * The sampling control a request with `reasoning` cannot send on {@link THINKING_WIRE}, or undefined. While thinking is
+ * on, Anthropic refuses `temperature` (any value) and accepts `top_p` only from 0.95 to 1 (the contract has no
+ * `top_k`, which thinking also refuses). Newer models refuse any non-default sampling with or without thinking; that is
+ * per-model and stays the upstream's 400. Keyed on the wire, never on a model name.
+ * https://platform.claude.com/docs/en/build-with-claude/thinking ("Limits and feature compatibility", "Sampling
+ * parameters"); https://platform.claude.com/docs/en/build-with-claude/extended-thinking;
+ * https://platform.claude.com/docs/en/build-with-claude/effort
+ */
+export function thinkingSamplingConflict(
+  input: Invocation,
+): "temperature" | "top_p" | undefined {
+  const s = input.sampling;
+  if (s?.temperature !== undefined) return "temperature";
+  if (s?.top_p !== undefined && s.top_p < 0.95) return "top_p";
+  return undefined;
+}
+/**
+ * Whether the call forces a tool (`tool_choice` "required" or a named tool). Anthropic refuses thinking together with a
+ * forced tool choice (`any` or a named tool; only `auto` and `none` are allowed), and the Anthropic adapter turns
+ * adaptive thinking on with every effort, so {@link THINKING_WIRE} offerings cannot serve such a call. Keyed on the
+ * wire, never on a model name.
+ * https://platform.claude.com/docs/en/build-with-claude/extended-thinking (Feature compatibility)
+ */
+export function forcesToolChoice(input: Invocation): boolean {
+  const c = input.input.tool_choice;
+  return c !== undefined && c !== "auto" && c !== "none";
+}
+/**
+ * The first sampling control the call sets that this offering refuses (`Offering.rejects`, in its order), or
+ * undefined. Applies with or without `reasoning`: the offering data says the model refuses the control outright.
+ */
+export function rejectedParam(
+  o: Offering,
+  input: Invocation,
+): SamplingParam | undefined {
+  const s = input.sampling;
+  return o.rejects?.find((p) => s?.[p] !== undefined);
+}
 export function route(service: Service, input: Invocation) {
   const excluded: { id: string; reason: string }[] = [];
   const candidates = service.offerings
@@ -237,6 +283,24 @@ export function route(service: Service, input: Invocation) {
         reason = "label_mismatch";
       else if (input.limits.max_output_tokens > o.max_output_tokens)
         reason = "output_limit";
+      else if (
+        input.reasoning &&
+        !o.reasoning?.levels.includes(input.reasoning.effort)
+      )
+        reason = "reasoning_unsupported";
+      else if (rejectedParam(o, input)) reason = "parameter_rejected";
+      else if (
+        input.reasoning &&
+        o.reasoning?.wire === THINKING_WIRE &&
+        thinkingSamplingConflict(input)
+      )
+        reason = "reasoning_sampling_conflict";
+      else if (
+        input.reasoning &&
+        o.reasoning?.wire === THINKING_WIRE &&
+        forcesToolChoice(input)
+      )
+        reason = "reasoning_tool_choice_conflict";
       if (!reason && input.input.task) {
         const key = kindMeter[input.input.task.kind];
         const units = input.limits.max_usage?.[key];
@@ -343,6 +407,65 @@ export class Router {
     if (input.limits.max_output_tokens > service.max_output_tokens)
       throw new RouterError("unsupported_capability", 422);
     const decision = route(service, input);
+    const effort = input.reasoning?.effort;
+    // An offering refused for a sampling control passed every check before it, the effort included: the control is
+    // what stands in the way, so it is named (`unsupported_parameter`, ahead of every `unsupported_capability`).
+    const rejected = decision.candidates.length
+      ? undefined
+      : decision.excluded
+          .filter((x) => x.reason === "parameter_rejected")
+          .map((x) => {
+            const o = service.offerings.find((y) => y.id === x.id);
+            return o && rejectedParam(o, input);
+          })
+          .find((p) => p !== undefined);
+    if (rejected)
+      throw new RouterError(
+        "unsupported_parameter",
+        422,
+        false,
+        { parameter: rejected },
+        `sampling parameter "${rejected}" is not accepted by any eligible offering of this service`,
+      );
+    // An offering that accepts the effort but not with this sampling says more than one that lacks the effort: the
+    // request goes through once the named parameter is dropped.
+    if (
+      !decision.candidates.length &&
+      decision.excluded.some((x) => x.reason === "reasoning_sampling_conflict")
+    )
+      throw new RouterError(
+        "unsupported_capability",
+        422,
+        false,
+        undefined,
+        thinkingSamplingConflict(input) === "temperature"
+          ? `sampling parameter "temperature" is not supported with reasoning effort "${effort}" by any eligible offering of this service`
+          : `sampling parameter "top_p" below 0.95 is not supported with reasoning effort "${effort}" by any eligible offering of this service`,
+      );
+    if (
+      !decision.candidates.length &&
+      decision.excluded.some(
+        (x) => x.reason === "reasoning_tool_choice_conflict",
+      )
+    )
+      throw new RouterError(
+        "unsupported_capability",
+        422,
+        false,
+        undefined,
+        `a forced tool choice is not supported with reasoning effort "${effort}" by any eligible offering of this service`,
+      );
+    if (
+      !decision.candidates.length &&
+      decision.excluded.some((x) => x.reason === "reasoning_unsupported")
+    )
+      throw new RouterError(
+        "unsupported_capability",
+        422,
+        false,
+        undefined,
+        `reasoning effort "${effort}" is not supported by any eligible offering of this service`,
+      );
     if (!decision.candidates.length)
       throw new RouterError("no_eligible_offering", 422);
     if (decision.candidates.some((c) => !this.providerFor(c.offering.provider)))
@@ -363,6 +486,22 @@ export class Router {
     });
     if (!candidates.length)
       throw new RouterError("unsupported_capability", 422);
+    if (effort) {
+      const unserved = candidates.find(
+        (c) =>
+          !this.providerFor(c.offering.provider)!.reasoningWires?.includes(
+            c.offering.reasoning!.wire,
+          ),
+      );
+      if (unserved)
+        throw new RouterError(
+          "unsupported_capability",
+          422,
+          false,
+          undefined,
+          `reasoning wire "${unserved.offering.reasoning!.wire}" of offering ${unserved.offering.id} is not served by provider ${unserved.offering.provider}`,
+        );
+    }
     const maxInput = Math.max(
       ...candidates.map((c) => c.offering.max_input_tokens),
     );
@@ -690,6 +829,8 @@ export class Router {
 }
 export class MockProvider implements Provider {
   calls = 0;
+  /** The mock stands in for any adapter, so it accepts every wire and ignores the effort. */
+  readonly reasoningWires = ReasoningWire.options;
   constructor(
     private behavior: "success" | "reject" | "unknown" | "partial" = "success",
     private delay = 0,

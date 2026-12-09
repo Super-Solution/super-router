@@ -27,6 +27,10 @@ func NewMockProvider(behavior string) *MockProvider { return &MockProvider{Behav
 // Calls is how many times Invoke was called.
 func (m *MockProvider) Calls() int64 { return m.calls.Load() }
 
+// ReasoningWires implements contracts.ReasoningProvider: the mock stands in for any adapter, so it accepts every
+// wire and ignores the effort.
+func (m *MockProvider) ReasoningWires() []string { return contracts.ReasoningWires }
+
 // Invoke implements contracts.Provider.
 func (m *MockProvider) Invoke(ctx context.Context, in contracts.Invocation, _ contracts.Offering, emit func(contracts.ProviderEvent) error) error {
 	m.calls.Add(1)

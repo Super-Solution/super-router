@@ -41,11 +41,20 @@ pub struct RouterError {
     pub retryable: bool,
     /// Safe, customer-visible facts about the refusal, such as which window and when it resets.
     pub details: Option<Map<String, Value>>,
+    /// An optional human-readable explanation, sent as `error.message`. Boxed to keep the error small.
+    pub message: Option<Box<str>>,
 }
 
 impl RouterError {
     pub fn new(code: impl Into<String>, status: u16) -> Self {
-        Self { code: code.into(), status, retryable: false, details: None }
+        Self { code: code.into(), status, retryable: false, details: None, message: None }
+    }
+
+    /// The same error with a human-readable explanation.
+    #[must_use]
+    pub fn with_message(mut self, message: impl Into<String>) -> Self {
+        self.message = Some(message.into().into_boxed_str());
+        self
     }
 }
 

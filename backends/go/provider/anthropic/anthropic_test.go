@@ -4,6 +4,7 @@ package anthropic_test
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -211,5 +212,44 @@ func TestARetryAfterOnARefusalIsCarriedInMilliseconds(t *testing.T) {
 		if pe.RetryAfterMs != c.want {
 			t.Errorf("%d %q: RetryAfterMs %d, want %d", c.status, c.header, pe.RetryAfterMs, c.want)
 		}
+	}
+}
+
+func TestReasoningUsesAdaptiveThinkingAndOutputConfig(t *testing.T) {
+	var bodies []map[string]any
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var b map[string]any
+		_ = json.NewDecoder(r.Body).Decode(&b)
+		bodies = append(bodies, b)
+		w.WriteHeader(400)
+	}))
+	defer srv.Close()
+	p := anthropic.New(func() string { return "k" }, anthropic.WithBaseURL(srv.URL))
+	offering := contracts.Offering{UpstreamModel: "claude-test", Reasoning: &contracts.ReasoningCapability{Levels: []string{"xhigh"}, Wire: "anthropic.output_config.effort"}}
+	in := invocation()
+	in.Reasoning = &contracts.Reasoning{Effort: "xhigh"}
+	noop := func(contracts.ProviderEvent) error { return nil }
+	_ = p.Invoke(context.Background(), in, offering, noop)
+	_ = p.Invoke(context.Background(), invocation(), offering, noop)
+	if len(bodies) != 2 {
+		t.Fatalf("%v", bodies)
+	}
+	if !reflect.DeepEqual(bodies[0]["thinking"], map[string]any{"type": "adaptive"}) ||
+		!reflect.DeepEqual(bodies[0]["output_config"], map[string]any{"effort": "xhigh"}) {
+		t.Fatalf("%v", bodies[0])
+	}
+	if raw, _ := json.Marshal(bodies[0]); strings.Contains(string(raw), "budget_tokens") {
+		t.Fatalf("budget_tokens sent: %s", raw)
+	}
+	if _, ok := bodies[1]["thinking"]; ok {
+		t.Fatalf("thinking sent without being asked: %v", bodies[1])
+	}
+	if _, ok := bodies[1]["output_config"]; ok {
+		t.Fatalf("output_config sent without being asked: %v", bodies[1])
+	}
+	offering.Reasoning = nil
+	var pe *contracts.ProviderError
+	if err := p.Invoke(context.Background(), in, offering, noop); !errors.As(err, &pe) || !pe.Definitive || pe.Code != "unsupported_capability" || len(bodies) != 2 {
+		t.Fatalf("%v", err)
 	}
 }
