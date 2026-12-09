@@ -16,6 +16,7 @@ from super_router.contracts import Principal, ProviderError, parse_invocation, p
 from super_router.pricing import RouterError
 from super_router.providers import AnthropicProvider, OpenAIProvider
 from super_router.router import MockProvider, Router
+from super_router.routing import route, thinking_tool_choice_message
 from super_router.server import Key, StaticKeys, create_app
 from super_router.stores.memory import MemoryStore
 
@@ -308,3 +309,35 @@ async def test_rejects_with_nothing_left_are_422_unsupported_parameter_ahead_of_
     assert (await router.infer(OWNER, sampled("high", {"top_p": 0.96}), "k2"))["execution_status"] == "succeeded"
     assert mock.offerings == ["b"]
     assert [leg.held for leg in await store.balance(OWNER)] == ["0"]
+
+
+def forcing(effort, choice):
+    """A request that forces a tool. This backend refuses tools at parsing (and the router parses again), so the choice
+    is set on the parsed request and only `route` sees it: it must still agree with the other backends."""
+    raw = copy.deepcopy(DATA["invocation"])
+    if effort:
+        raw["reasoning"] = {"effort": effort}
+    inv = parse_invocation(raw)
+    inv["input"]["tools"] = [{"name": "get", "input_schema": {"type": "object"}}]
+    inv["input"]["tool_choice"] = choice
+    return inv
+
+
+def test_a_forced_tool_choice_excludes_the_anthropic_wire_and_another_offering_serves():
+    dear = offering(id="b", reasoning={"levels": ["high"], "wire": "openai.reasoning.effort"})
+    service = parse_service({**DATA["services"]["chat"], "offerings": [offering(id="a", reasoning=ANTHROPIC), dear]})
+    for choice, effort, excluded in [
+        ("required", "high", ["a"]),
+        ({"name": "get"}, "high", ["a"]),
+        ("auto", "high", []),
+        ("none", "high", []),
+        ("required", None, []),
+    ]:
+        _, out = route(service, forcing(effort, choice))
+        assert [x["id"] for x in out if x["reason"] == "reasoning_tool_choice_conflict"] == excluded, (choice, effort)
+
+
+def test_a_forced_tool_choice_message_names_the_effort():
+    assert thinking_tool_choice_message(forcing("low", "required")) == (
+        'a forced tool choice is not supported with reasoning effort "low" by any eligible offering of this service'
+    )

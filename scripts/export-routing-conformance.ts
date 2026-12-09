@@ -356,6 +356,37 @@ for (let n = 400; n < 480; n++) {
     fixed([{ ...refusing("p7", ["temperature"]), region: "eu" }]),
     sampled(undefined, { temperature: 0.2 }),
   ); // an earlier hard limit wins
+  // Thinking refuses a forced tool choice (`required` or a named tool; `auto` and `none` are fine). An offering on the
+  // Anthropic wire is excluded with `reasoning_tool_choice_conflict` (after `reasoning_sampling_conflict`); other wires,
+  // and requests without an effort, are not.
+  const forced = (effort: string | undefined, tool_choice: unknown) => {
+    const c = chat(effort);
+    return {
+      ...c,
+      input: {
+        ...c.input,
+        tools: [{ name: "get", input_schema: { type: "object" } }],
+        tool_choice,
+      },
+    };
+  };
+  push(fixed(pool), forced("high", "required")); // r2 excluded, r1 serves
+  push(fixed(pool), forced("high", { name: "get" })); // a named tool is forced too
+  push(fixed(pool), forced("high", "auto")); // auto is allowed
+  push(fixed(pool), forced("high", "none")); // none is allowed
+  push(fixed(pool), forced(undefined, "required")); // no effort: no thinking, nothing excluded
+  push(fixed(pool), forced("xhigh", "required")); // only r2 had xhigh: none left, 422
+  push(fixed(pool), forced("minimal", { name: "get" })); // r4 is on the Gemini wire: not restricted
+  push(fixed([pool[1]]), forced("low", "required")); // none left: 422 naming the forced tool choice
+  push(fixed([pool[1]]), forced("minimal", "required")); // a level it lacks wins over tool choice
+  push(fixed([pool[1]]), {
+    ...forced("low", { name: "get" }),
+    sampling: { temperature: 0.2 },
+  }); // sampling comes first: r2 reasoning_sampling_conflict
+  push(
+    fixed([thinker("t1", ["temperature"]), thinker("t2", [])]),
+    forced("high", "required"),
+  ); // t1 and t2 both conflict on tool choice (no sampling set): none left, 422
 }
 
 const out = {

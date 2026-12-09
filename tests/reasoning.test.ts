@@ -449,3 +449,71 @@ test("rejects: nothing left is 422 unsupported_parameter naming the control, ahe
   const [leg] = await store.balance(principal);
   assert.equal(leg!.held, "0");
 });
+
+/** A mock that carries tools, so a forced tool choice reaches the routing filter instead of the capability refusal. */
+class ToolsMock extends MockProvider {
+  capabilities = { tools: true };
+}
+
+const forcing = (effort: string | undefined, tool_choice: unknown) =>
+  Invocation.parse({
+    ...demoInput,
+    ...(effort ? { reasoning: { effort } } : {}),
+    input: {
+      ...demoInput.input,
+      tools: [{ name: "get", input_schema: { type: "object" } }],
+      tool_choice,
+    },
+  });
+
+test("a forced tool choice excludes the Anthropic-wire offering, and another offering still serves", async () => {
+  const anthropic = new ToolsMock();
+  const openai = new ToolsMock();
+  const { router } = await routerWith(
+    [
+      { ...anthropicOffering, id: "a", provider: "anthropic" },
+      {
+        ...openaiOffering,
+        id: "o",
+        provider: "openai",
+        price: { ...base.price, input: "9", output: "9" },
+      },
+    ],
+    { anthropic, openai },
+  );
+  // Thinking refuses a forced tool choice: "required" and a named tool go to the other offering.
+  await router.infer(principal, forcing("high", "required"), "k1");
+  await router.infer(principal, forcing("high", { name: "get" }), "k2");
+  assert.deepEqual([anthropic.calls, openai.calls], [0, 2]);
+  // auto and none are allowed with thinking, and without an effort there is no thinking.
+  await router.infer(principal, forcing("high", "auto"), "k3");
+  await router.infer(principal, forcing("high", "none"), "k4");
+  await router.infer(principal, forcing(undefined, "required"), "k5");
+  assert.deepEqual([anthropic.calls, openai.calls], [3, 2]);
+});
+
+test("no offering left for a forced tool choice is 422 unsupported_capability naming the conflict", async () => {
+  const anthropic = new ToolsMock();
+  const { router, store } = await routerWith(
+    [{ ...anthropicOffering, id: "a", provider: "anthropic" }],
+    { anthropic },
+  );
+  for (const choice of ["required", { name: "get" }] as const)
+    await assert.rejects(
+      router.infer(
+        principal,
+        forcing("low", choice),
+        "k-" + JSON.stringify(choice),
+      ),
+      (e) =>
+        e instanceof RouterError &&
+        e.code === "unsupported_capability" &&
+        e.status === 422 &&
+        /^a forced tool choice is not supported with reasoning effort "low"/.test(
+          e.explanation ?? "",
+        ),
+    );
+  assert.equal(anthropic.calls, 0);
+  const [leg] = await store.balance(principal);
+  assert.equal(leg!.held, "0");
+});

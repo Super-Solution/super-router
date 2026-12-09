@@ -270,6 +270,11 @@ func (r *Router) Infer(ctx context.Context, p contracts.Principal, raw []byte, k
 			}
 		}
 		for _, x := range excluded {
+			if x.Reason == "reasoning_tool_choice_conflict" {
+				return nil, &contracts.RouterError{Code: "unsupported_capability", Status: 422, Message: contracts.ThinkingToolChoiceMessage(in)}
+			}
+		}
+		for _, x := range excluded {
 			if x.Reason == "reasoning_unsupported" {
 				return nil, &contracts.RouterError{Code: "unsupported_capability", Status: 422,
 					Message: fmt.Sprintf("reasoning effort %q is not supported by any eligible offering of this service", in.Reasoning.Effort)}

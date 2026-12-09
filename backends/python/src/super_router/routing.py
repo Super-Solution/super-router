@@ -48,6 +48,24 @@ def thinking_sampling_conflict(invocation: Mapping[str, Any]) -> str | None:
     return None
 
 
+def forces_tool_choice(invocation: Mapping[str, Any]) -> bool:
+    """Whether the call forces a tool (``tool_choice`` ``"required"`` or a named tool). Anthropic refuses thinking
+    together with a forced tool choice and the Anthropic adapter turns adaptive thinking on with every effort, so
+    :data:`THINKING_WIRE` offerings cannot serve such a call. Keyed on the wire, never on a model name.
+    https://platform.claude.com/docs/en/build-with-claude/extended-thinking (Feature compatibility)"""
+    choice = invocation["input"].get("tool_choice")
+    return choice is not None and choice not in ("auto", "none")
+
+
+def thinking_tool_choice_message(invocation: Mapping[str, Any]) -> str:
+    """The 422 message when no offering is left because of :func:`forces_tool_choice`."""
+    effort = invocation["reasoning"]["effort"]
+    return (
+        f'a forced tool choice is not supported with reasoning effort "{effort}" '
+        "by any eligible offering of this service"
+    )
+
+
 def thinking_sampling_message(invocation: Mapping[str, Any]) -> str:
     """The 422 message when no offering is left because of :func:`thinking_sampling_conflict`."""
     effort = invocation["reasoning"]["effort"]
@@ -115,6 +133,8 @@ def route(service: Mapping[str, Any], invocation: Mapping[str, Any]) -> tuple[li
             and thinking_sampling_conflict(invocation) is not None
         ):
             reason = "reasoning_sampling_conflict"
+        elif "reasoning" in invocation and o["reasoning"]["wire"] == THINKING_WIRE and forces_tool_choice(invocation):
+            reason = "reasoning_tool_choice_conflict"
         if not reason and task:
             key = _KIND_METER[task["kind"]]
             units = (limits.get("max_usage") or {}).get(key)

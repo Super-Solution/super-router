@@ -249,6 +249,20 @@ func ThinkingSamplingMessage(in Invocation) string {
 	return fmt.Sprintf("sampling parameter \"top_p\" below 0.95 is not supported with reasoning effort %q by any eligible offering of this service", in.Reasoning.Effort)
 }
 
+// ForcesToolChoice reports whether the call forces a tool (tool_choice "required" or a named tool). Anthropic refuses
+// thinking together with a forced tool choice and the Anthropic adapter turns adaptive thinking on with every effort,
+// so ThinkingWire offerings cannot serve such a call. Keyed on the wire, never on a model name.
+// https://platform.claude.com/docs/en/build-with-claude/extended-thinking (Feature compatibility)
+func ForcesToolChoice(in Invocation) bool {
+	c := in.Input.ToolChoice
+	return c != nil && (c.Name != "" || c.Mode == "required")
+}
+
+// ThinkingToolChoiceMessage is the 422 message when no offering is left because of ForcesToolChoice.
+func ThinkingToolChoiceMessage(in Invocation) string {
+	return fmt.Sprintf("a forced tool choice is not supported with reasoning effort %q by any eligible offering of this service", in.Reasoning.Effort)
+}
+
 func contains(list []string, s string) bool {
 	for _, x := range list {
 		if x == s {

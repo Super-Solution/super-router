@@ -244,6 +244,17 @@ export function thinkingSamplingConflict(
   return undefined;
 }
 /**
+ * Whether the call forces a tool (`tool_choice` "required" or a named tool). Anthropic refuses thinking together with a
+ * forced tool choice (`any` or a named tool; only `auto` and `none` are allowed), and the Anthropic adapter turns
+ * adaptive thinking on with every effort, so {@link THINKING_WIRE} offerings cannot serve such a call. Keyed on the
+ * wire, never on a model name.
+ * https://platform.claude.com/docs/en/build-with-claude/extended-thinking (Feature compatibility)
+ */
+export function forcesToolChoice(input: Invocation): boolean {
+  const c = input.input.tool_choice;
+  return c !== undefined && c !== "auto" && c !== "none";
+}
+/**
  * The first sampling control the call sets that this offering refuses (`Offering.rejects`, in its order), or
  * undefined. Applies with or without `reasoning`: the offering data says the model refuses the control outright.
  */
@@ -284,6 +295,12 @@ export function route(service: Service, input: Invocation) {
         thinkingSamplingConflict(input)
       )
         reason = "reasoning_sampling_conflict";
+      else if (
+        input.reasoning &&
+        o.reasoning?.wire === THINKING_WIRE &&
+        forcesToolChoice(input)
+      )
+        reason = "reasoning_tool_choice_conflict";
       if (!reason && input.input.task) {
         const key = kindMeter[input.input.task.kind];
         const units = input.limits.max_usage?.[key];
@@ -424,6 +441,19 @@ export class Router {
         thinkingSamplingConflict(input) === "temperature"
           ? `sampling parameter "temperature" is not supported with reasoning effort "${effort}" by any eligible offering of this service`
           : `sampling parameter "top_p" below 0.95 is not supported with reasoning effort "${effort}" by any eligible offering of this service`,
+      );
+    if (
+      !decision.candidates.length &&
+      decision.excluded.some(
+        (x) => x.reason === "reasoning_tool_choice_conflict",
+      )
+    )
+      throw new RouterError(
+        "unsupported_capability",
+        422,
+        false,
+        undefined,
+        `a forced tool choice is not supported with reasoning effort "${effort}" by any eligible offering of this service`,
       );
     if (
       !decision.candidates.length &&

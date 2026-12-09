@@ -12,15 +12,17 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/Super-Solution/super-router/backends/go/contracts"
 	"github.com/Super-Solution/super-router/backends/go/provider/openai"
 	"github.com/Super-Solution/super-router/backends/go/router"
+	"github.com/Super-Solution/super-router/backends/go/routing"
 	"github.com/Super-Solution/super-router/backends/go/server"
 	"github.com/Super-Solution/super-router/backends/go/store/memory"
 )
 
-func reasoningFixture(t *testing.T, edit func(*contracts.Service), providers map[string]contracts.Provider) *fixture {
+func reasoningFixture(t *testing.T, edit func(*contracts.Service), providers map[string]contracts.Provider, opts ...router.Option) *fixture {
 	t.Helper()
 	raw, err := os.ReadFile(filepath.Join("..", "..", "..", "conformance", "dataplane.v1.json"))
 	if err != nil {
@@ -49,7 +51,7 @@ func reasoningFixture(t *testing.T, edit func(*contracts.Service), providers map
 	if providers == nil {
 		providers = map[string]contracts.Provider{"ok": mock}
 	}
-	rt, err := router.New(store, providers, digestKey)
+	rt, err := router.New(store, providers, digestKey, opts...)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -271,5 +273,102 @@ func TestRejectsWithNothingLeftIs422UnsupportedParameterAheadOfCapability(t *tes
 	ok := f.do(t, "POST", "/v1/inferences", "owner-key", "k2", strings.Replace(body, "%s", `,"reasoning":{"effort":"high"},"sampling":{"top_p":0.96}`, 1))
 	if ok.StatusCode != 200 || mock.Calls() != 1 {
 		t.Fatalf("status %d, calls %d", ok.StatusCode, mock.Calls())
+	}
+}
+
+// toolsMock carries tools, so a forced tool choice reaches the routing filter instead of the capability refusal.
+type toolsMock struct{ *router.MockProvider }
+
+func (toolsMock) Capabilities() contracts.ProviderCapabilities {
+	return contracts.ProviderCapabilities{Tools: true}
+}
+
+// withTools adds one declared tool and the given tool_choice (a JSON value) to the request input.
+func withForcedTool(choice, extra string) string {
+	input := `"content":"Hello"}],"tools":[{"name":"get","input_schema":{"type":"object"}}],"tool_choice":` + choice + `}`
+	return strings.Replace(strings.Replace(body, `"content":"Hello"}]}`, input, 1), "%s", extra, 1)
+}
+
+func TestThinkingForcedToolChoiceExcludesTheAnthropicWireAndFallsBack(t *testing.T) {
+	thinking, other := toolsMock{router.NewMockProvider("success")}, toolsMock{router.NewMockProvider("success")}
+	f := reasoningFixture(t, func(s *contracts.Service) {
+		second := s.Offerings[0]
+		second.ID, second.Provider = "b", "other"
+		second.Price.Input, second.Price.Output = "9", "9"
+		second.Reasoning = capability("openai.reasoning.effort", "high")
+		s.Offerings[0].Provider = "thinking"
+		s.Offerings[0].Reasoning = capability("anthropic.output_config.effort", "high")
+		s.Offerings = append(s.Offerings, second)
+	}, map[string]contracts.Provider{"thinking": thinking, "other": other})
+	effort := `,"reasoning":{"effort":"high"}`
+	for i, payload := range []string{
+		withForcedTool(`"required"`, effort),     // forced: the other offering serves
+		withForcedTool(`{"name":"get"}`, effort), // a named tool is forced too
+		withForcedTool(`"auto"`, effort),         // allowed: the cheaper thinking offering serves
+		withForcedTool(`"none"`, effort),         // allowed
+		withForcedTool(`"required"`, ""),         // no effort, no thinking: not restricted
+	} {
+		res := f.do(t, "POST", "/v1/inferences", "owner-key", "k"+string(rune('a'+i)), payload)
+		if res.StatusCode != 200 {
+			t.Fatalf("%s: status %d", payload, res.StatusCode)
+		}
+	}
+	if thinking.Calls() != 3 || other.Calls() != 2 {
+		t.Fatalf("thinking %d, other %d", thinking.Calls(), other.Calls())
+	}
+}
+
+func TestThinkingForcedToolChoiceWithNothingLeftIs422(t *testing.T) {
+	mock := toolsMock{router.NewMockProvider("success")}
+	f := reasoningFixture(t, func(s *contracts.Service) {
+		s.Offerings[0].Reasoning = capability("anthropic.output_config.effort", "low")
+	}, map[string]contracts.Provider{"ok": mock})
+	for key, choice := range map[string]string{"k1": `"required"`, "k2": `{"name":"get"}`} {
+		res := f.do(t, "POST", "/v1/inferences", "owner-key", key, withForcedTool(choice, `,"reasoning":{"effort":"low"}`))
+		if res.StatusCode != 422 {
+			t.Fatalf("status %d", res.StatusCode)
+		}
+		e := decode(t, res)["error"].(map[string]any)
+		if e["code"] != "unsupported_capability" || !strings.HasPrefix(e["message"].(string), `a forced tool choice is not supported with reasoning effort "low"`) {
+			t.Fatalf("%v", e)
+		}
+	}
+	if mock.Calls() != 0 {
+		t.Fatalf("provider called %d times", mock.Calls())
+	}
+	balance := decode(t, f.do(t, "GET", "/v1/admin/balance", "owner-key", "", ""))
+	if row := balance["data"].([]any)[0].(map[string]any); row["held"] != "0" {
+		t.Fatalf("%v", balance)
+	}
+}
+
+// A wire its provider cannot write is a configuration error that no cooldown hides: the offering is refused even while
+// the health book says to leave it alone and another offering could serve.
+func TestReasoningWireNotServedIs422EvenWhileTheOfferingIsCooling(t *testing.T) {
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {}))
+	t.Cleanup(upstream.Close)
+	unserving := openai.New(func() string { return "k" }, openai.WithBaseURL(upstream.URL))
+	serving := router.NewMockProvider("success")
+	book := routing.NewHealthBook(routing.HealthPolicy{RateLimitedMs: 600000, MaxMs: 600000, ProbeLeaseMs: 30000})
+	book.Failed("bad/a", contracts.FailureRateLimited, time.Now().UnixMilli())
+	f := reasoningFixture(t, func(s *contracts.Service) {
+		second := s.Offerings[0]
+		second.ID, second.Provider = "b", "ok"
+		second.Reasoning = capability("openai.reasoning.effort", "high")
+		s.Offerings[0].Provider = "bad"
+		s.Offerings[0].Reasoning = capability("anthropic.output_config.effort", "high")
+		s.Offerings = append(s.Offerings, second)
+	}, map[string]contracts.Provider{"bad": unserving, "ok": serving}, router.WithHealth(book))
+	res := f.do(t, "POST", "/v1/inferences", "owner-key", "k1", strings.Replace(body, "%s", `,"reasoning":{"effort":"high"}`, 1))
+	if res.StatusCode != 422 || errorCode(t, res) != "unsupported_capability" {
+		t.Fatalf("status %d", res.StatusCode)
+	}
+	if serving.Calls() != 0 {
+		t.Fatalf("provider called %d times", serving.Calls())
+	}
+	// Without an effort the cooling offering is skipped and the other serves.
+	ok := f.do(t, "POST", "/v1/inferences", "owner-key", "k2", strings.Replace(body, "%s", "", 1))
+	if ok.StatusCode != 200 || serving.Calls() != 1 {
+		t.Fatalf("status %d, calls %d", ok.StatusCode, serving.Calls())
 	}
 }

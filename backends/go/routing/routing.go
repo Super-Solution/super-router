@@ -165,6 +165,8 @@ func RouteAt(service Service, in Invocation, nowMs int64) ([]Candidate, []Exclud
 			reason = "parameter_rejected"
 		case in.Reasoning != nil && o.Reasoning.Wire == contracts.ThinkingWire && contracts.ThinkingSamplingConflict(in) != "":
 			reason = "reasoning_sampling_conflict"
+		case in.Reasoning != nil && o.Reasoning.Wire == contracts.ThinkingWire && contracts.ForcesToolChoice(in):
+			reason = "reasoning_tool_choice_conflict"
 		case in.ResponseFormat != nil && !o.HasCapability("structured_output"):
 			reason = "structured_output_unsupported"
 		}

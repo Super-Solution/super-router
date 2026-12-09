@@ -278,6 +278,24 @@ pub fn thinking_sampling_conflict(input: &Invocation) -> Option<&'static str> {
     None
 }
 
+/// Whether the call forces a tool (`tool_choice` `"required"` or a named tool). Anthropic refuses thinking together with
+/// a forced tool choice and the Anthropic adapter turns adaptive thinking on with every effort, so [`THINKING_WIRE`]
+/// offerings cannot serve such a call. Keyed on the wire, never on a model name.
+/// <https://platform.claude.com/docs/en/build-with-claude/extended-thinking> (Feature compatibility)
+pub fn forces_tool_choice(input: &Invocation) -> bool {
+    match &input.input.tool_choice {
+        Some(crate::ToolChoice::Name(_)) => true,
+        Some(crate::ToolChoice::Mode(m)) => m == "required",
+        None => false,
+    }
+}
+
+/// The 422 message when no offering is left because of [`forces_tool_choice`].
+pub fn thinking_tool_choice_message(input: &Invocation) -> String {
+    let effort = input.reasoning.as_ref().map_or("", |r| r.effort.as_str());
+    format!("a forced tool choice is not supported with reasoning effort \"{effort}\" by any eligible offering of this service")
+}
+
 /// The 422 message when no offering is left because of [`thinking_sampling_conflict`].
 pub fn thinking_sampling_message(input: &Invocation) -> String {
     let effort = input.reasoning.as_ref().map_or("", |r| r.effort.as_str());

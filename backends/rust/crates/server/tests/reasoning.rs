@@ -14,9 +14,10 @@ use serde_json::{json, Value};
 use std::sync::Mutex;
 
 use super_router_contracts::{
-    parse_service, Invocation, Offering, Principal, Provider, ProviderCapabilities, ProviderStream, REASONING_WIRES,
+    parse_service, FailureClass, Invocation, Offering, Principal, Provider, ProviderCapabilities, ProviderStream, REASONING_WIRES,
 };
 use super_router_router::{DataStore, MockProvider, Router};
+use super_router_routing::{HealthBook, HealthPolicy};
 use super_router_server::{handler, Key, Options, StaticKeys};
 use super_router_store_memory::MemoryStore;
 use tower::ServiceExt;
@@ -71,6 +72,14 @@ struct Fixture {
 }
 
 async fn setup(provider: Arc<dyn Provider>, offerings: &[String]) -> Fixture {
+    setup_with(HashMap::from([("ok".to_string(), provider)]), offerings, None).await
+}
+
+async fn setup_with(
+    providers: HashMap<String, Arc<dyn Provider>>,
+    offerings: &[String],
+    health: Option<Arc<Mutex<HealthBook>>>,
+) -> Fixture {
     let service = parse_service(
         format!(
             r#"{{"id":"chat","version":1,"mode":"pool","regions":["test"],"price":{{"asset":"credit:demo","input":"2","cached":"1","cache_write":"2","output":"3"}},"max_attempts":2,"max_provider_cost":"10000","max_output_tokens":128,"weights":{{"cost":1,"latency":0,"reliability":0,"quality":0}},"cost_scale":"10000","latency_scale_ms":1000,"offerings":[{}]}}"#,
@@ -82,8 +91,11 @@ async fn setup(provider: Arc<dyn Provider>, offerings: &[String]) -> Fixture {
     let store = Arc::new(MemoryStore::default());
     store.publish(&owner(), &service, "", None).await.unwrap();
     store.grant(&owner(), "customer_sale", "credit:demo", "100000", "g1", None).await.unwrap();
-    let providers: HashMap<String, Arc<dyn Provider>> = HashMap::from([("ok".to_string(), provider)]);
-    let router = Arc::new(Router::new(store.clone(), providers, DIGEST_KEY).unwrap());
+    let mut router = Router::new(store.clone(), providers, DIGEST_KEY).unwrap();
+    if let Some(health) = health {
+        router = router.with_health(health);
+    }
+    let router = Arc::new(router);
     let auth = StaticKeys::new([Key { secret: "owner-key".into(), principal: owner() }]);
     Fixture { app: handler(Options::new(router, store.clone(), Arc::new(auth))), store }
 }
@@ -102,6 +114,16 @@ impl Fixture {
 
     async fn infer(&self, idem: &str, extra: &str) -> (StatusCode, Value) {
         self.send(Method::POST, "/v1/inferences", idem, invocation(extra)).await
+    }
+
+    /// Like `infer`, with one declared tool and the given `tool_choice` (a JSON value) in the input.
+    async fn infer_forcing(&self, idem: &str, choice: &str, extra: &str) -> (StatusCode, Value) {
+        let payload = invocation(extra).replacen(
+            r#""content":"Hi"}]"#,
+            &format!(r#""content":"Hi"}}],"tools":[{{"name":"get","input_schema":{{"type":"object"}}}}],"tool_choice":{choice}"#),
+            1,
+        );
+        self.send(Method::POST, "/v1/inferences", idem, payload).await
     }
 
     async fn services(&self) -> Value {
@@ -286,4 +308,90 @@ async fn rejects_with_nothing_left_are_422_unsupported_parameter_ahead_of_capabi
     assert_eq!(status, StatusCode::OK, "{body}");
     assert_eq!(*provider.offerings.lock().unwrap(), ["b"]);
     assert_eq!(f.held().await, ["0"]);
+}
+
+/// A provider that carries tools and records which offering each call went to.
+#[derive(Default)]
+struct Tooled {
+    offerings: Mutex<Vec<String>>,
+}
+
+impl Provider for Tooled {
+    fn capabilities(&self) -> ProviderCapabilities {
+        ProviderCapabilities { tools: true, ..ProviderCapabilities::default() }
+    }
+
+    fn reasoning_wires(&self) -> &'static [&'static str] {
+        &REASONING_WIRES
+    }
+
+    fn invoke(&self, input: &Invocation, offering: &Offering) -> ProviderStream {
+        self.offerings.lock().unwrap().push(offering.id.clone());
+        MockProvider::new("success").invoke(input, offering)
+    }
+}
+
+#[tokio::test]
+async fn a_forced_tool_choice_excludes_the_anthropic_wire_and_another_offering_serves() {
+    let provider = Arc::new(Tooled::default());
+    // `b` costs more, so `a` (on the thinking wire) is chosen whenever it is eligible.
+    let dear = offering("b", r#","reasoning":{"levels":["high"],"wire":"openai.reasoning.effort"}"#)
+        .replace(r#""input":"1""#, r#""input":"9""#)
+        .replace(r#""output":"1""#, r#""output":"9""#);
+    let f = setup(provider.clone(), &[offering("a", &with_reasoning(ANTHROPIC)), dear]).await;
+    let effort = r#","reasoning":{"effort":"high"}"#;
+    for (idem, choice, extra) in [
+        ("k1", r#""required""#, effort),
+        ("k2", r#"{"name":"get"}"#, effort),
+        ("k3", r#""auto""#, effort),
+        ("k4", r#""none""#, effort),
+        ("k5", r#""required""#, ""),
+    ] {
+        let (status, body) = f.infer_forcing(idem, choice, extra).await;
+        assert_eq!(status, StatusCode::OK, "{choice}{extra}: {body}");
+    }
+    assert_eq!(*provider.offerings.lock().unwrap(), ["b", "b", "a", "a", "a"]);
+}
+
+#[tokio::test]
+async fn a_forced_tool_choice_with_nothing_left_is_422_naming_the_conflict() {
+    let provider = Arc::new(Tooled::default());
+    let f = setup(provider.clone(), &[offering("a", &with_reasoning(ANTHROPIC))]).await;
+    for (idem, choice) in [("k1", r#""required""#), ("k2", r#"{"name":"get"}"#)] {
+        let (status, body) = f.infer_forcing(idem, choice, r#","reasoning":{"effort":"medium"}"#).await;
+        assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY, "{body}");
+        assert_eq!(body["error"]["code"], "unsupported_capability");
+        let message = body["error"]["message"].as_str().unwrap();
+        assert!(message.starts_with(r#"a forced tool choice is not supported with reasoning effort "medium""#), "{body}");
+    }
+    assert!(provider.offerings.lock().unwrap().is_empty());
+    assert_eq!(f.held().await, ["0"]);
+}
+
+/// A wire its provider cannot write is a configuration error that no cooldown hides: the offering is refused even while
+/// the health book says to leave it alone and another offering could serve.
+#[tokio::test]
+async fn a_wire_the_provider_does_not_serve_is_422_even_while_the_offering_is_cooling() {
+    let unserving = Arc::new(NoWires::default());
+    let serving = Arc::new(MockProvider::new("success"));
+    let book = Arc::new(Mutex::new(HealthBook::new(HealthPolicy::default())));
+    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_millis() as i64;
+    book.lock().unwrap().failed("bad/a", FailureClass::RateLimited, now);
+    let cooling = offering("a", &with_reasoning(ANTHROPIC)).replace(r#""provider":"ok""#, r#""provider":"bad""#);
+    let other = offering("b", &with_reasoning(OPENAI));
+    let providers: HashMap<String, Arc<dyn Provider>> = HashMap::from([
+        ("bad".to_string(), unserving.clone() as Arc<dyn Provider>),
+        ("ok".to_string(), serving.clone() as Arc<dyn Provider>),
+    ]);
+    let f = setup_with(providers, &[cooling, other], Some(book)).await;
+    let (status, body) = f.infer("k1", r#","reasoning":{"effort":"high"}"#).await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY, "{body}");
+    assert_eq!(body["error"]["code"], "unsupported_capability");
+    assert!(body["error"]["message"].as_str().unwrap().contains("anthropic.output_config.effort"), "{body}");
+    assert_eq!((unserving.calls.load(Ordering::SeqCst), serving.calls()), (0, 0));
+    assert_eq!(f.held().await, ["0"]);
+    // Without an effort the cooling offering is skipped and the other serves.
+    let (status, body) = f.infer("k2", "").await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    assert_eq!((unserving.calls.load(Ordering::SeqCst), serving.calls()), (0, 1));
 }

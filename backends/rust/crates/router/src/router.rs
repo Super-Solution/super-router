@@ -388,6 +388,10 @@ impl Router {
                 let message = super_router_contracts::thinking_sampling_message(&input);
                 return Err(fail("unsupported_capability", 422).with_message(message).into());
             }
+            if excluded.iter().any(|x| x.reason == "reasoning_tool_choice_conflict") {
+                let message = super_router_contracts::thinking_tool_choice_message(&input);
+                return Err(fail("unsupported_capability", 422).with_message(message).into());
+            }
             if let Some(r) = input.reasoning.as_ref().filter(|_| excluded.iter().any(|x| x.reason == "reasoning_unsupported")) {
                 let message = format!("reasoning effort \"{}\" is not supported by any eligible offering of this service", r.effort);
                 return Err(fail("unsupported_capability", 422).with_message(message).into());
