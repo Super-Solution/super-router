@@ -73,7 +73,7 @@
 
 提示快取（`conformance/contracts.v1.json`、`conformance/tools.v1.json`）：請求可帶 `cache: {"mode": "auto" | "none"}`（不接受其他欄位，沒有 `ttl`）。這是提示，不是 capability：`auto` 只對有明確開關的 provider 生效，目前只有 Anthropic Messages，它會在上游請求頂層加 `cache_control: {"type": "ephemeral"}`（5 分鐘；依 Anthropic 官方文件，快取至最後一個可快取區塊，首次寫入為輸入價的 1.25 倍、讀取為 0.1 倍）；OpenAI 與 Gemini 本來就自動快取，不送任何東西。省略 `cache` 或 `none` 時完全不送，**預設為關閉**，因此沒有人會在不知情下付寫入費；這個預設值（開或關）是 owner 的決定，改它不需要改契約。計費沿用既有的 `cache_write` 與 `cached` meter（預留上限本來就取輸入、快取讀取、快取寫入三者的最高費率，所以預留夠用）。**不含** 1 小時快取（它需要第五個 meter，會動 `Meters`、`charge()` 與 `pricing.v1.json`，等 owner 決定）。自動快取在 Amazon Bedrock 上會被上游以 400 拒絕，所以只適用 Anthropic 自家 API。以上同樣只用固定的測試資料驗證，未對真實上游驗證。
 
-輸出與逾時上限：`limits.max_output_tokens`、offering 與 Service 的 `max_output_tokens` 上限為 131072（原為 8192，無法上架 128,000 token 輸出的模型）；`limits.timeout_ms` 上限為 600000（原為 120000，超過兩分鐘的推理串流會被切斷）。實際生效的仍是 Service 與 offering 自己設定的值，這只是契約的天花板。
+輸出與逾時上限：`limits.max_output_tokens`、offering 與 Service 的 `max_output_tokens` 上限為 1,000,000（原為 8192，後改 131072）；Service 與 offering 的 `max_output_tokens` 可省略，省略表示沒有自己的上限，沒帶 `limits.max_output_tokens` 的呼叫會拿到「Service 上限與各啟用 offering 中最大者」的較小值（offering 沒設上限時以 65,536 計），所以不會因為上限被擋；`limits.timeout_ms` 上限為 600000（原為 120000，超過兩分鐘的推理串流會被切斷）。實際生效的仍是 Service 與 offering 自己設定的值，這只是契約的天花板。
 
 ### 3.1.1 推理強度 `reasoning`
 

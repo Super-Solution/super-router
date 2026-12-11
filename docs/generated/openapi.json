@@ -542,7 +542,7 @@
                 "default": 1,
                 "type": "integer",
                 "minimum": 1,
-                "maximum": 131072
+                "maximum": 1000000
               },
               "max_usage": {
                 "type": "object",
@@ -850,9 +850,10 @@
                   "maximum": 1000000
                 },
                 "max_output_tokens": {
+                  "default": 1000000,
                   "type": "integer",
                   "minimum": 1,
-                  "maximum": 131072
+                  "maximum": 1000000
                 },
                 "reasoning": {
                   "type": "object",
@@ -1343,9 +1344,10 @@
             "pattern": "^(0|[1-9][0-9]{0,29})$"
           },
           "max_output_tokens": {
+            "default": 1000000,
             "type": "integer",
             "exclusiveMinimum": 0,
-            "maximum": 131072
+            "maximum": 1000000
           },
           "weights": {
             "type": "object",

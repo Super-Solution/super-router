@@ -140,7 +140,7 @@ impl Shared {
                     if !s.tier.is_empty() {
                         entry.insert("tier".into(), json!(s.tier));
                     }
-                    entry.insert("max_output_tokens".into(), json!(s.max_output_tokens));
+                    entry.insert("max_output_tokens".into(), json!(s.default_output_tokens()));
                     if let Some(levels) = service_reasoning(&s) {
                         entry.insert("reasoning".into(), json!({ "levels": levels }));
                     }

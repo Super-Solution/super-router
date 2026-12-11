@@ -337,6 +337,8 @@ pub struct Offering {
     pub enabled: bool,
     pub source: String,
     pub max_input_tokens: i64,
+    /// Optional: left out, the offering sets no cap of its own ([`MAX_OUTPUT_TOKENS`]).
+    #[serde(default = "output_tokens_unset")]
     pub max_output_tokens: i64,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reasoning: Option<ReasoningCapability>,
@@ -416,6 +418,8 @@ pub struct Service {
     pub requires_subscription: Option<bool>,
     pub max_attempts: i64,
     pub max_provider_cost: String,
+    /// Optional: left out, the Service itself never caps output ([`MAX_OUTPUT_TOKENS`]).
+    #[serde(default = "output_tokens_unset")]
     pub max_output_tokens: i64,
     pub weights: Weights,
     pub cost_scale: String,
@@ -425,6 +429,15 @@ pub struct Service {
 }
 
 impl Service {
+    /// The output limit a call that names none gets: the Service's own cap, lowered to the most any enabled offering
+    /// takes (an offering that sets none counts as [`DEFAULT_OUTPUT_TOKENS`]), so that leaving the limit out is never
+    /// refused for being above what the models accept.
+    pub fn default_output_tokens(&self) -> i64 {
+        let cap = |o: &Offering| if o.max_output_tokens == MAX_OUTPUT_TOKENS { DEFAULT_OUTPUT_TOKENS } else { o.max_output_tokens };
+        let best = self.all_offerings().iter().filter(|o| o.enabled).map(|o| cap(o)).max();
+        best.map_or(self.max_output_tokens, |b| b.min(self.max_output_tokens))
+    }
+
     /// Primary and explicitly allowed downgrade routes, in that order.
     pub fn all_offerings(&self) -> Vec<&Offering> {
         let mut all: Vec<&Offering> = self.offerings.iter().collect();
@@ -514,8 +527,15 @@ fn developer() -> String {
     "developer".to_string()
 }
 
-/// The largest output one model call may be asked for: wide enough for today's long-output models (128,000).
-pub const MAX_OUTPUT_TOKENS: i64 = 131_072;
+/// The largest output one model call may be asked for. It is also what an omitted `max_output_tokens` on a Service or
+/// an offering means: no cap of its own.
+pub const MAX_OUTPUT_TOKENS: i64 = 1_000_000;
+/// What a call that names no output limit is sent for an offering that sets none: a value every provider accepts.
+pub const DEFAULT_OUTPUT_TOKENS: i64 = 65_536;
+
+fn output_tokens_unset() -> i64 {
+    MAX_OUTPUT_TOKENS
+}
 /// The longest a request may run, in milliseconds: long enough for a slow reasoning stream.
 pub const MAX_TIMEOUT_MS: i64 = 600_000;
 

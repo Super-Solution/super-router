@@ -161,8 +161,13 @@ export const InputMessage = z.union([
     .strict(),
 ]);
 export type InputMessage = z.infer<typeof InputMessage>;
-/** The largest output a single model call may be asked for: wide enough for today's long-output models (128,000). */
-export const MAX_OUTPUT_TOKENS = 131072;
+/**
+ * The largest output a single model call may be asked for. It is also what an omitted `max_output_tokens` on a
+ * Service or an offering means: no cap of its own.
+ */
+export const MAX_OUTPUT_TOKENS = 1_000_000;
+/** What a call that names no output limit is sent for an offering that sets none: every provider accepts it. */
+export const DEFAULT_OUTPUT_TOKENS = 65_536;
 /** The longest a request may run, in milliseconds: long enough for a slow reasoning stream. */
 export const MAX_TIMEOUT_MS = 600000;
 const noControlCharacters = (text: string): boolean =>
@@ -394,7 +399,13 @@ export const Offering = z
     enabled: z.boolean(),
     source: z.enum(["platform", "byok"]),
     max_input_tokens: z.number().int().min(1).max(1000000),
-    max_output_tokens: z.number().int().min(1).max(MAX_OUTPUT_TOKENS),
+    /** Optional: left out, the offering sets no cap of its own. */
+    max_output_tokens: z
+      .number()
+      .int()
+      .min(1)
+      .max(MAX_OUTPUT_TOKENS)
+      .default(MAX_OUTPUT_TOKENS),
     reasoning: ReasoningCapability.optional(),
     rejects: Rejects.optional(),
     price: Price,
@@ -420,7 +431,13 @@ export const Service = z
     requires_subscription: z.boolean().optional(),
     max_attempts: z.number().int().min(1).max(5),
     max_provider_cost: atoms,
-    max_output_tokens: z.number().int().positive().max(MAX_OUTPUT_TOKENS),
+    /** Optional: left out, the Service itself never caps output. */
+    max_output_tokens: z
+      .number()
+      .int()
+      .positive()
+      .max(MAX_OUTPUT_TOKENS)
+      .default(MAX_OUTPUT_TOKENS),
     weights: z
       .object({
         cost: z.number().min(0),
@@ -451,6 +468,26 @@ export const Service = z
       c.addIssue({ code: "custom", message: "supply currency mismatch" });
   });
 export type Service = z.infer<typeof Service>;
+/**
+ * The output limit a call that names none gets: the Service's own cap, lowered to the most any enabled offering
+ * takes (an offering that sets none counts as {@link DEFAULT_OUTPUT_TOKENS}), so that leaving the limit out is never
+ * refused for being above what the models accept.
+ */
+export function defaultOutputTokens(s: {
+  max_output_tokens: number;
+  offerings: { enabled: boolean; max_output_tokens: number }[];
+}): number {
+  const caps = s.offerings
+    .filter((o) => o.enabled)
+    .map((o) =>
+      o.max_output_tokens === MAX_OUTPUT_TOKENS
+        ? DEFAULT_OUTPUT_TOKENS
+        : o.max_output_tokens,
+    );
+  return caps.length === 0
+    ? s.max_output_tokens
+    : Math.min(s.max_output_tokens, Math.max(...caps));
+}
 export interface Principal {
   workspace: string;
   environment: string;
