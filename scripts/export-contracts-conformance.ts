@@ -80,6 +80,14 @@ service("long output service and offering", (s) => {
   s.max_output_tokens = 131072;
   o(s).max_output_tokens = 131072;
 });
+service("output limits omitted", (s) => {
+  delete s.max_output_tokens;
+  delete o(s).max_output_tokens;
+});
+service("output limits at the ceiling", (s) => {
+  s.max_output_tokens = 1000000;
+  o(s).max_output_tokens = 1000000;
+});
 service("offering reasoning with default", (s) => {
   o(s).reasoning = {
     levels: ["low", "medium", "high"],
@@ -170,7 +178,7 @@ const serviceMutations: Record<string, (s: Json) => unknown> = {
   "unknown score above one": (s: Json) => (s.unknown_score = 1.5),
   "unknown score null": (s: Json) => (s.unknown_score = null),
   "max output tokens zero": (s: Json) => (s.max_output_tokens = 0),
-  "max output tokens 131073": (s: Json) => (s.max_output_tokens = 131073),
+  "max output tokens 1000001": (s: Json) => (s.max_output_tokens = 1000001),
   "task kind unknown": (s: Json) => (s.task_kind = "pdf"),
   "price missing asset": (s: Json) => delete s.price.asset,
   "price per zero": (s: Json) => (s.price.per = 0),
@@ -186,8 +194,8 @@ const serviceMutations: Record<string, (s: Json) => unknown> = {
   "offering input tokens zero": (s: Json) => (o(s).max_input_tokens = 0),
   "offering input tokens too large": (s: Json) =>
     (o(s).max_input_tokens = 1_000_001),
-  "offering output tokens 131073": (s: Json) =>
-    (o(s).max_output_tokens = 131073),
+  "offering output tokens 1000001": (s: Json) =>
+    (o(s).max_output_tokens = 1000001),
   "offering reliability above one": (s: Json) => (o(s).reliability = 1.1),
   "offering latency negative": (s: Json) => (o(s).latency_ms = -1),
   "offering enabled missing": (s: Json) => delete o(s).enabled,
@@ -403,7 +411,7 @@ const invocationMutations: Record<string, (s: Json) => unknown> = {
   "task empty prompt": (i: Json) =>
     (i.input = { task: { kind: "image", prompt: "" } }),
   "max output zero": (i: Json) => (i.limits.max_output_tokens = 0),
-  "max output 131073": (i: Json) => (i.limits.max_output_tokens = 131073),
+  "max output 1000001": (i: Json) => (i.limits.max_output_tokens = 1000001),
   "max output fractional": (i: Json) => (i.limits.max_output_tokens = 1.5),
   "timeout 99": (i: Json) => (i.limits.timeout_ms = 99),
   "timeout 600001": (i: Json) => (i.limits.timeout_ms = 600001),

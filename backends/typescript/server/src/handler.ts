@@ -11,6 +11,7 @@ import {
   RouterError,
   type Principal,
   type Service,
+  defaultOutputTokens,
 } from "@supersolutions/super-router-contracts";
 import type { ControlPlane } from "@supersolutions/super-router-storage-postgres";
 
@@ -433,7 +434,7 @@ export function createRouterHandler(
             id: s.id,
             version: s.version,
             tier: s.tier,
-            max_output_tokens: s.max_output_tokens,
+            max_output_tokens: defaultOutputTokens(s),
             ...serviceReasoning(s),
             price: s.price,
           })),
