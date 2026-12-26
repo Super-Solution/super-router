@@ -5,7 +5,7 @@ needed by it. The router already has the one primitive every giveaway needs, `gr
 expires)`, idempotent on `source`. This crate decides who gets a grant and how much, and gives it through that call.
 
 ```toml
-super-router-campaign = "0.5"   # not published yet: see below
+super-router-campaign = "0.6"   # not published yet: see below
 ```
 
 ## The seam

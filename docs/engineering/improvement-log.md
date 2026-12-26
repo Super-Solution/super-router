@@ -9,6 +9,15 @@ starting a new round, and add to it instead of repeating work.
 required. Hosted CI is not used. Last full run, 2026-11-07: TypeScript 140 tests, Go `-race` all packages, Python 249 tests
 (also on 3.10), ruff, mypy and gofmt clean.
 
+## 2026-12-26: request limit per client address and a guard for typed provider addresses (Rust)
+
+- **Rate limit.** `super-router-server` `limited` + `RateLimit` (GCRA, in process, at most 100 000 addresses, IPv6 per
+  /64, client read behind a set number of trusted proxy hops). `super-router-server` binary:
+  `SUPERROUTER_RATE_LIMIT_PER_MINUTE`, `SUPERROUTER_TRUSTED_PROXY_HOPS`. Off by default.
+- **Provider addresses.** `super_router_contracts::net` (public address and host checks; `PublicDns` behind the
+  `public-dns` feature) and `public_only()` on the three Rust providers.
+- **Not in Go, Python or TypeScript yet.** No shared conformance data: neither is part of the data-plane contract.
+
 ## 2026-12-08: sampling controls an offering refuses (`rejects`)
 
 Closes the per-model gap left below: newer Claude models refuse any non-default sampling, with or without thinking.

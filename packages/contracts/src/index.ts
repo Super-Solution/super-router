@@ -769,3 +769,4 @@ export async function* parseSSE(
   }
 }
 export * from "./control.js";
+export * from "./credits.js";

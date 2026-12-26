@@ -74,6 +74,16 @@ backends/rust
   take to send its request head: a connection that sends half a header stays open. The Go port closes it after 10 s,
   the TypeScript server (Node's default) after about 90 s. To serve anything beyond localhost, put a reverse proxy
   in front that terminates TLS and enforces header and body timeouts.
+- **A limit per client address, when you ask for it.** `limited(handler(options), RateLimit::per_minute(n))` answers
+  `429 rate_limited` with `Retry-After` before the key is checked; `GET /healthz` is not counted and IPv6 is counted
+  per /64. It is off unless set (`SUPERROUTER_RATE_LIMIT_PER_MINUTE`): a data plane is usually called by one backend,
+  which is one address. Behind your own proxies set `trusted_hops` (`SUPERROUTER_TRUSTED_PROXY_HOPS`), or every
+  client is the proxy; `X-Forwarded-For` entries to the left of what those proxies wrote are never read. Counts are
+  per process.
+- **A base URL somebody else typed.** A provider built with `public_only()` calls only `https` to a public address,
+  checks every address the name resolves to when connecting and ignores proxies; anything else is a definitive
+  `endpoint_forbidden`. Use it for a tenant's own endpoint; your own `http://llm.internal` does not need it.
+  `super_router_contracts::net::is_public_host` is the same rule for checking an address when it is saved.
 - **Time is milliseconds since the epoch** (`i64`) at every port, so no date library is needed in the core.
 - **Money is `BigInt` and decimal strings**, never floats. Scores are `f64` and match the reference bit for bit.
 - Internal failures (`StoreError::Internal`) never reach a customer; they surface as `internal_error` or, once funds

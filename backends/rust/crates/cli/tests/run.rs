@@ -308,3 +308,64 @@ async fn a_rejected_key_is_skipped_only_when_the_health_book_is_on() {
         server.stop().await;
     }
 }
+
+#[tokio::test]
+async fn the_rate_limit_counts_each_client_behind_the_trusted_proxy() {
+    let server = start(vec![
+        ("SUPERROUTER_API_KEY", API_KEY.into()),
+        ("SUPERROUTER_DIGEST_KEY", digest_key()),
+        ("ADDR", "127.0.0.1:0".into()),
+        ("SUPERROUTER_RATE_LIMIT_PER_MINUTE", "2".into()),
+        ("SUPERROUTER_TRUSTED_PROXY_HOPS", "1".into()),
+    ])
+    .await;
+    let http = reqwest::Client::new();
+    let get = |path: &str, from: &str| http.get(format!("{}{path}", server.base)).header("x-forwarded-for", from).send();
+    // A wrong key is counted too: the limit is in front of authentication.
+    for _ in 0..2 {
+        assert_eq!(get("/v1/services", "203.0.113.1").await.unwrap().status(), 401);
+    }
+    let refused = get("/v1/services", "203.0.113.1").await.unwrap();
+    assert_eq!(refused.status(), 429);
+    assert_eq!(refused.headers()["retry-after"], "30");
+    assert_eq!(refused.json::<Value>().await.unwrap(), json!({"error": {"code": "rate_limited", "retryable": true}}));
+    assert_eq!(get("/v1/services", "203.0.113.2").await.unwrap().status(), 401);
+    for _ in 0..3 {
+        assert_eq!(get("/healthz", "203.0.113.1").await.unwrap().status(), 200);
+    }
+    server.stop().await;
+}
+
+#[tokio::test]
+async fn the_rate_limit_counts_the_connection_when_no_proxy_is_trusted() {
+    let server = start(vec![
+        ("SUPERROUTER_API_KEY", API_KEY.into()),
+        ("SUPERROUTER_DIGEST_KEY", digest_key()),
+        ("ADDR", "127.0.0.1:0".into()),
+        ("SUPERROUTER_RATE_LIMIT_PER_MINUTE", "1".into()),
+    ])
+    .await;
+    let http = reqwest::Client::new();
+    let get = |from: &str| http.get(format!("{}/v1/services", server.base)).header("x-forwarded-for", from).send();
+    assert_eq!(get("203.0.113.1").await.unwrap().status(), 401);
+    assert_eq!(get("203.0.113.2").await.unwrap().status(), 429, "a header nobody trusted must not start a new count");
+    server.stop().await;
+}
+
+#[test]
+fn rate_limit_options_are_checked() {
+    let digest = digest_key();
+    let with = |extra: &[(&str, &str)]| {
+        let mut pairs: Vec<(&str, &str)> = vec![("SUPERROUTER_API_KEY", API_KEY), ("SUPERROUTER_DIGEST_KEY", &digest)];
+        pairs.extend_from_slice(extra);
+        super_router_cli::Config::from_env(&env(&pairs))
+    };
+    assert!(with(&[]).unwrap().rate_limit.is_none());
+    for extra in [
+        [("SUPERROUTER_RATE_LIMIT_PER_MINUTE", "0")],
+        [("SUPERROUTER_RATE_LIMIT_PER_MINUTE", "many")],
+        [("SUPERROUTER_TRUSTED_PROXY_HOPS", "1")],
+    ] {
+        assert!(with(&extra).is_err(), "accepted {extra:?}");
+    }
+}

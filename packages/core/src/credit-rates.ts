@@ -2,11 +2,12 @@ import {
   z,
   Price,
   RouterError,
+  CREDIT_ATOMS,
   type Principal,
   type Service,
 } from "@supersolutions/super-router-contracts";
 /** Credits are a fixed accounting unit. Developers configure units per credit, never the scale. */
-export const CREDIT_ATOMS = 1_000_000_000n;
+export { CREDIT_ATOMS };
 const integer = z.string().regex(/^[1-9][0-9]{0,29}$/);
 const ratio = z
   .object({ units: integer, credits: integer.default("1") })

@@ -13,10 +13,13 @@
 //! | `OPENAI_BASE_URL`, `ANTHROPIC_BASE_URL`, `GEMINI_BASE_URL` | where that provider's requests go: the scheme, host and any path prefix, without the trailing `/v1` (or `/v1beta`) the provider adds itself, so `https://llm.internal/openai` becomes `https://llm.internal/openai/v1/responses`. Reaches Azure OpenAI in its v1 form, a gateway or any compatible host. Default: the vendor's own host |
 //! | `SUPERROUTER_HEALTH` | `on` keeps an offering out of routing while its own failure repeats (rejected key, empty account, retired model, blocked region, rate limit) and probes it again with one request when its cooldown ends; every candidate cooling fails open. `off` or unset: nothing is skipped |
 //! | `SUPERROUTER_HEALTH_RATE_LIMITED_MS`, `_QUOTA_EXHAUSTED_MS`, `_CREDENTIALS_REJECTED_MS`, `_MODEL_UNAVAILABLE_MS`, `_REGION_BLOCKED_MS`, `_MAX_MS`, `_PROBE_LEASE_MS` | the cooldown of each class, the ceiling it doubles up to and the probe lease, in milliseconds (1 to 86400000). Defaults: 5000, 300000, 300000, 600000, 600000, 1800000, 30000. Only valid with `SUPERROUTER_HEALTH=on` |
+//! | `SUPERROUTER_RATE_LIMIT_PER_MINUTE` | requests one client address may make a minute (1 to 1000000), checked before the key; beyond it `429 rate_limited` with `Retry-After`. Unset: no limit |
+//! | `SUPERROUTER_TRUSTED_PROXY_HOPS` | how many proxies of your own stand in front (0 to 10), so the client is read from `X-Forwarded-For`. Default 0: the connection's own address. Only valid with the limit |
 //! | `SUPERROUTER_MOCK` | `1` enables the deterministic `mock` provider and the scripted `mock-tools` one |
 
 use std::collections::HashMap;
 use std::net::SocketAddr;
+use std::num::NonZeroU32;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -26,7 +29,7 @@ use super_router_provider_gemini::Gemini;
 use super_router_provider_openai::OpenAi;
 use super_router_router::{Authenticator, DataStore, MockProvider, MockToolProvider, Router};
 use super_router_routing::{HealthBook, HealthPolicy};
-use super_router_server::{handler, Key, Options, StaticKeys};
+use super_router_server::{handler, limited, Key, Options, RateLimit, StaticKeys};
 use super_router_store_memory::MemoryStore;
 use super_router_store_postgres::{KeyRevalidator, Keys, Options as PgOptions, PostgresStore};
 use tokio::sync::oneshot;
@@ -87,6 +90,8 @@ pub struct Config {
     pub gemini_base_url: Option<String>,
     /// `Some` when `SUPERROUTER_HEALTH=on`: the cooldowns offerings are kept out for.
     pub health: Option<HealthPolicy>,
+    /// Requests a minute per client address and the trusted proxy hops; `None` is no limit.
+    pub rate_limit: Option<(NonZeroU32, usize)>,
     pub mock: bool,
 }
 
@@ -115,6 +120,28 @@ fn valid_base_url(name: &str, value: &str) -> Result<String, String> {
         return Err(bad("must not end in the version segment, the provider adds it"));
     }
     Ok(value.trim_end_matches('/').to_string())
+}
+
+/// `SUPERROUTER_RATE_LIMIT_PER_MINUTE` and `SUPERROUTER_TRUSTED_PROXY_HOPS`. Hops without a limit are an error.
+fn rate_limit(get: &dyn Fn(&str) -> Option<String>) -> Result<Option<(NonZeroU32, usize)>, String> {
+    let hops = match get("SUPERROUTER_TRUSTED_PROXY_HOPS") {
+        None => None,
+        Some(raw) => Some(
+            raw.parse::<usize>().ok().filter(|h| *h <= 10).ok_or("SUPERROUTER_TRUSTED_PROXY_HOPS must be a whole number from 0 to 10")?,
+        ),
+    };
+    let Some(raw) = get("SUPERROUTER_RATE_LIMIT_PER_MINUTE") else {
+        return match hops {
+            None => Ok(None),
+            Some(_) => Err("SUPERROUTER_TRUSTED_PROXY_HOPS needs SUPERROUTER_RATE_LIMIT_PER_MINUTE".into()),
+        };
+    };
+    let per_minute = raw
+        .parse::<NonZeroU32>()
+        .ok()
+        .filter(|n| n.get() <= 1_000_000)
+        .ok_or("SUPERROUTER_RATE_LIMIT_PER_MINUTE must be a whole number from 1 to 1000000")?;
+    Ok(Some((per_minute, hops.unwrap_or(0))))
 }
 
 /// `SUPERROUTER_HEALTH` and the policy variables. Policy variables without `on` are an error, not a silent no-op.
@@ -187,6 +214,7 @@ impl Config {
             anthropic_base_url: get("ANTHROPIC_BASE_URL").map(|v| valid_base_url("ANTHROPIC_BASE_URL", &v)).transpose()?,
             gemini_base_url: get("GEMINI_BASE_URL").map(|v| valid_base_url("GEMINI_BASE_URL", &v)).transpose()?,
             health: health_policy(&get)?,
+            rate_limit: rate_limit(&get)?,
             mock: get("SUPERROUTER_MOCK").as_deref() == Some("1"),
         })
     }
@@ -262,7 +290,10 @@ pub async fn run(cfg: Config, shutdown: CancellationToken, ready: Option<oneshot
     });
     let mut options = Options::new(router, store.clone(), auth);
     options.windows = windows;
-    let app = handler(options);
+    let mut app = handler(options);
+    if let Some((per_minute, hops)) = cfg.rate_limit {
+        app = limited(app, RateLimit::per_minute(per_minute).trusted_hops(hops));
+    }
     let listener = tokio::net::TcpListener::bind(&cfg.addr).await.map_err(|e| format!("listen on {}: {e}", cfg.addr))?;
     let local = listener.local_addr().map_err(|e| e.to_string())?;
     tokio::spawn(recover_loop(store, shutdown.clone()));
@@ -271,6 +302,7 @@ pub async fn run(cfg: Config, shutdown: CancellationToken, ready: Option<oneshot
         let _ = ready.send(local);
     }
     let stopping = shutdown.clone();
+    let app = app.into_make_service_with_connect_info::<SocketAddr>();
     let serve = axum::serve(nodelay(listener), app).with_graceful_shutdown(async move { stopping.cancelled().await });
     let mut serve = Box::pin(async move { serve.await.map_err(|e| e.to_string()) });
     tokio::select! {
@@ -289,13 +321,18 @@ pub async fn run(cfg: Config, shutdown: CancellationToken, ready: Option<oneshot
 /// Nagle's algorithm on, the second write waits for the peer's delayed ACK, so the first events of a stream arrive
 /// roughly 40 ms late on a loopback or LAN connection. Measured: 44 ms against 0.46 ms at the median
 /// (`scripts/bench`).
-pub fn nodelay(listener: tokio::net::TcpListener) -> impl axum::serve::Listener<Io = tokio::net::TcpStream, Addr = SocketAddr> {
+pub fn nodelay(listener: tokio::net::TcpListener) -> NoDelay {
     use axum::serve::ListenerExt;
-    listener.tap_io(|tcp| {
-        if let Err(e) = tcp.set_nodelay(true) {
-            tracing::debug!(error = %e, "could not set TCP_NODELAY");
-        }
-    })
+    listener.tap_io(set_nodelay)
+}
+
+/// The listener [`nodelay`] returns. Named, so that axum can tell the handler the peer's address.
+pub type NoDelay = axum::serve::TapIo<tokio::net::TcpListener, fn(&mut tokio::net::TcpStream)>;
+
+fn set_nodelay(tcp: &mut tokio::net::TcpStream) {
+    if let Err(e) = tcp.set_nodelay(true) {
+        tracing::debug!(error = %e, "could not set TCP_NODELAY");
+    }
 }
 
 /// Settles or releases requests whose deadline passed, for example after a crash mid-call.

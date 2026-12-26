@@ -10,6 +10,7 @@
 
 mod auth;
 mod http;
+mod limit;
 mod time;
 
 use std::convert::Infallible;
@@ -31,6 +32,7 @@ use tokio::task::JoinHandle;
 use tokio_util::sync::{CancellationToken, DropGuard};
 
 pub use auth::{Key, StaticKeys};
+pub use limit::{client_address, limited, RateLimit};
 
 use crate::http::{decode_path, error_response, event_frame, json, number, read_body, sse_frame, ApiError};
 use crate::time::parse_rfc3339_millis;

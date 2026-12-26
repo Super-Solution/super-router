@@ -16,6 +16,7 @@ use reqwest::{redirect, Client, ClientBuilder};
 use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::value::RawValue;
 use serde_json::{json, Map, Value};
+use super_router_contracts::net::{is_public_host, refused_by_public_dns, PublicDns};
 use super_router_contracts::{
     refusal as contracts_refusal, Invocation, Meters, Offering, Provider, ProviderCapabilities, ProviderError, ProviderEvent,
     ProviderStream, REFUSAL_BODY_LIMIT,
@@ -34,6 +35,8 @@ fn perr(definitive: bool, retryable: bool, code: &str) -> ProviderError {
 /// Calls the Anthropic Messages API.
 #[derive(Clone)]
 pub struct Anthropic {
+    /// `public_only` was asked for and the base URL is not a public `https` address.
+    forbidden: bool,
     key: KeySource,
     client: Client,
     base: String,
@@ -47,6 +50,7 @@ impl fmt::Debug for Anthropic {
 
 /// Configures an [`Anthropic`] provider.
 pub struct AnthropicBuilder {
+    public_only: bool,
     key: KeySource,
     base: String,
     client: ClientBuilder,
@@ -68,9 +72,24 @@ impl AnthropicBuilder {
         self
     }
 
+    /// For a base URL somebody else typed, such as a tenant's own endpoint: only `https` to a public address is
+    /// called, a name that resolves to a private one is refused when connecting, and proxies are not used. A refused
+    /// call fails definitively with `endpoint_forbidden` and nothing is sent.
+    #[must_use]
+    pub fn public_only(mut self) -> Self {
+        self.public_only = true;
+        self
+    }
+
     pub fn build(self) -> Result<Anthropic, reqwest::Error> {
-        let client = self.client.redirect(redirect::Policy::none()).build()?;
-        Ok(Anthropic { key: self.key, client, base: self.base.trim_end_matches('/').to_string() })
+        let mut client = self.client.redirect(redirect::Policy::none());
+        if self.public_only {
+            client = client.no_proxy().dns_resolver(Arc::new(PublicDns));
+        }
+        let client = client.build()?;
+        let forbidden = self.public_only
+            && !reqwest::Url::parse(&self.base).is_ok_and(|u| u.scheme() == "https" && u.host_str().is_some_and(is_public_host));
+        Ok(Anthropic { forbidden, key: self.key, client, base: self.base.trim_end_matches('/').to_string() })
     }
 }
 
@@ -90,7 +109,7 @@ impl Anthropic {
 
     /// Like [`Anthropic::builder`], reading the key on every call.
     pub fn builder_with_key_source(key: KeySource) -> AnthropicBuilder {
-        AnthropicBuilder { key, base: DEFAULT_BASE.to_string(), client: Client::builder() }
+        AnthropicBuilder { public_only: false, key, base: DEFAULT_BASE.to_string(), client: Client::builder() }
     }
 }
 
@@ -320,6 +339,9 @@ impl Provider for Anthropic {
             if unserved_wire {
                 Err(perr(true, false, "unsupported_capability"))?;
             }
+            if this.forbidden {
+                Err(perr(true, false, "endpoint_forbidden"))?;
+            }
             let key = (this.key)();
             if key.is_empty() {
                 Err(perr(true, false, "credentials_missing"))?;
@@ -350,7 +372,10 @@ impl Provider for Anthropic {
             if let Some(timeout) = timeout {
                 request = request.timeout(timeout);
             }
-            let response = request.send().await.map_err(|_| perr(false, false, "transport_unknown"))?;
+            let response = request.send().await.map_err(|e| {
+                // Refused by `public_only` while connecting: nothing left this process.
+                if refused_by_public_dns(&e) { perr(true, false, "endpoint_forbidden") } else { perr(false, false, "transport_unknown") }
+            })?;
             let status = response.status().as_u16();
             let response = if (200..=299).contains(&status) {
                 response

@@ -22,6 +22,7 @@ use reqwest::header::{HeaderName, HeaderValue, AUTHORIZATION};
 use reqwest::{redirect, Client, ClientBuilder};
 use serde::Deserialize;
 use serde_json::{json, Map, Value};
+use super_router_contracts::net::{is_public_host, refused_by_public_dns, PublicDns};
 use super_router_contracts::{
     classify_failure, parse_retry_after, Invocation, Offering, Provider, ProviderCapabilities, ProviderError, ProviderEvent, ProviderStream,
 };
@@ -50,6 +51,8 @@ enum Auth {
 /// Calls the Gemini `generateContent` API.
 #[derive(Clone)]
 pub struct Gemini {
+    /// `public_only` was asked for and the base URL is not a public `https` address.
+    forbidden: bool,
     key: KeySource,
     client: Client,
     base: String,
@@ -65,6 +68,7 @@ impl fmt::Debug for Gemini {
 
 /// Configures a [`Gemini`] provider.
 pub struct GeminiBuilder {
+    public_only: bool,
     key: KeySource,
     base: String,
     prefix: String,
@@ -103,9 +107,25 @@ impl GeminiBuilder {
         self
     }
 
+    /// For a base URL somebody else typed, such as a tenant's own endpoint: only `https` to a public address is
+    /// called, a name that resolves to a private one is refused when connecting, and proxies are not used. A refused
+    /// call fails definitively with `endpoint_forbidden` and nothing is sent.
+    #[must_use]
+    pub fn public_only(mut self) -> Self {
+        self.public_only = true;
+        self
+    }
+
     pub fn build(self) -> Result<Gemini, reqwest::Error> {
-        let client = self.client.redirect(redirect::Policy::none()).build()?;
+        let mut client = self.client.redirect(redirect::Policy::none());
+        if self.public_only {
+            client = client.no_proxy().dns_resolver(Arc::new(PublicDns));
+        }
+        let client = client.build()?;
+        let forbidden = self.public_only
+            && !reqwest::Url::parse(&self.base).is_ok_and(|u| u.scheme() == "https" && u.host_str().is_some_and(is_public_host));
         Ok(Gemini {
+            forbidden,
             key: self.key,
             client,
             base: self.base.trim_end_matches('/').to_string(),
@@ -132,6 +152,7 @@ impl Gemini {
     /// Like [`Gemini::builder`], reading the credential on every call.
     pub fn builder_with_key_source(key: KeySource) -> GeminiBuilder {
         GeminiBuilder {
+            public_only: false,
             key,
             base: DEFAULT_BASE.to_string(),
             prefix: DEFAULT_PREFIX.to_string(),
@@ -349,6 +370,9 @@ impl Provider for Gemini {
             if unserved_wire {
                 Err(perr(true, false, "unsupported_capability"))?;
             }
+            if this.forbidden {
+                Err(perr(true, false, "endpoint_forbidden"))?;
+            }
             let key = (this.key)();
             if key.is_empty() {
                 Err(perr(true, false, "credentials_missing"))?;
@@ -395,7 +419,10 @@ impl Provider for Gemini {
             if let Some(timeout) = timeout {
                 request = request.timeout(timeout);
             }
-            let mut response = request.send().await.map_err(|_| perr(false, false, "transport_unknown"))?;
+            let mut response = request.send().await.map_err(|e| {
+                // Refused by `public_only` while connecting: nothing left this process.
+                if refused_by_public_dns(&e) { perr(true, false, "endpoint_forbidden") } else { perr(false, false, "transport_unknown") }
+            })?;
             let status = response.status().as_u16();
             if !(200..=299).contains(&status) {
                 Err(refusal(&mut response).await)?;

@@ -1,5 +1,9 @@
 # Developer configurable credit rates
 
+To show or read amounts, use `@supersolutions/super-router-contracts`: `toAtoms("2.5")` is `"2500000000"` (`null` for
+anything that is not a plain decimal), `fromAtoms("-500000000")` is `"-0.5"`, and `perMillion(price)` gives a token price
+per one million tokens. Grouping, locale and what a credit is worth stay with the application.
+
 One credit remains exactly **1,000,000,000 accounting atoms** (scale 9). Developers change how many tokens, images, milliseconds or successful tasks one credit buys; they do not redefine the ledger scale. Customer credit prices are separate from SuperRouter Cloud platform prices and provider supply costs.
 
 `compileCreditPrice` and `publishCreditRateVersion` are exported from `@supersolutions/super-router-core` (and re-exported by the server-only billing presets package). Configuration uses positive decimal integer **strings**, so no floating-point conversion occurs:

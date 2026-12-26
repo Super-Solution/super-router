@@ -230,6 +230,7 @@ Publish 需驗證同租戶 references、能力、價格 asset、有限預算與�
 | 409 | idempotency_conflict、state_conflict | 查詢既有資源 |
 | 422 | unsupported_capability、unsupported_parameter、no_eligible_offering | 修改能力／政策或拿掉被拒的參數，不盲目重試 |
 | 429 | window_limit_reached | 訂閱的時段或每週額度用完；`details.resets_at` 是重置時間，`retryable` 說明等到重置是否有用；相同邏輯請求保持 key |
+| 429 | rate_limited | 只有 Rust 伺服器開了每個來源位址的請求上限時出現；照 `Retry-After` 秒數再試 |
 | 502 | upstream_failed | 是否可重試由確定執行狀態決定 |
 | 503 | provider_unavailable、execution_unknown | `provider_unavailable`：沒有可用的供應轉接器；`execution_unknown`：結果不確定；兩者都保持 key，回應附 request ID 時先查 request 狀態，可能仍 pending |
 
