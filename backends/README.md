@@ -34,6 +34,8 @@ storage). Payments and the control plane (members, keys, plans, subscriptions) e
 | Failure classification (`FailureClass`) of a provider's refusal | yes (OpenAI, Anthropic) | yes (all three) | yes (OpenAI, Anthropic) | yes (all three) |
 | `Retry-After` read from a refusal | yes | yes | yes | yes |
 | `HealthBook` (offering cooldowns, off by default) | not yet | yes; `SUPERROUTER_HEALTH=on` in the binary | not yet (the binary refuses `on`) | yes; `SUPERROUTER_HEALTH=on` in the binary |
+| Per client address rate limit (`limited`, `SUPERROUTER_RATE_LIMIT_PER_MINUTE`, off by default) | not yet | not yet | not yet | yes |
+| Provider address guard for a base URL somebody else typed (`public_only`) | not yet | not yet | not yet | yes |
 | Provider base URL in the binary (`OPENAI_BASE_URL`, `ANTHROPIC_BASE_URL`, `GEMINI_BASE_URL`) | not applicable (demo server) | yes | yes (OpenAI, Anthropic) | yes |
 | Custom billing units, downgrade policy, label evidence, quality metadata | not yet | yes | not yet | yes |
 | Usage windows | yes | yes | yes | yes |

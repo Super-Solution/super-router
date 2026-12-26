@@ -605,3 +605,15 @@ async fn refusals_match_the_shared_provider_responses() {
         );
     }
 }
+
+#[tokio::test]
+async fn public_only_calls_nothing_that_is_not_a_public_https_address() {
+    for base in
+        ["http://api.example.com", "https://127.0.0.1:1", "https://[::1]", "https://0x7f.1", "https://localhost", "https://a.internal"]
+    {
+        let provider = OpenAi::builder("secret-key").base_url(base).public_only().build().unwrap();
+        let (events, error) = collect(&provider, &invocation()).await;
+        assert!(events.is_empty());
+        assert_eq!(shape(&error.unwrap()), (true, false, "endpoint_forbidden"), "{base}");
+    }
+}

@@ -3,6 +3,7 @@
 
 mod datetime;
 mod failure;
+pub mod net;
 mod parse;
 mod tools;
 mod types;

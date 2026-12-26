@@ -280,3 +280,15 @@ async fn a_retry_after_on_a_refusal_is_carried_in_milliseconds() {
         assert_eq!(error.retry_after_ms, want, "{status} {header:?}");
     }
 }
+
+#[tokio::test]
+async fn public_only_calls_nothing_that_is_not_a_public_https_address() {
+    for base in
+        ["http://api.example.com", "https://127.0.0.1:1", "https://[::1]", "https://0x7f.1", "https://localhost", "https://a.internal"]
+    {
+        let provider = Gemini::builder("secret-key").base_url(base).public_only().build().unwrap();
+        let (events, error) = collect(&provider, &invocation(), "gemini-test").await;
+        assert!(events.is_empty());
+        assert_eq!(shape(&error.unwrap()), (true, false, "endpoint_forbidden"), "{base}");
+    }
+}

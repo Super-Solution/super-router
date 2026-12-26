@@ -1852,9 +1852,11 @@ name = "super-router-contracts"
 version = "0.5.0"
 dependencies = [
  "futures-core",
+ "reqwest",
  "serde",
  "serde_json",
  "super-router-pricing",
+ "tokio",
 ]
 
 [[package]]
