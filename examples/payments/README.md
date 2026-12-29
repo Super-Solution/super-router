@@ -1,6 +1,6 @@
 # 三家 hosted payments 範例
 
-需要 Node.js 24；在 repository 根目錄執行 `npm ci`、`npm run demo:payments`。
+需要 Node.js 22.12 以上；在 repository 根目錄執行 `npm ci`、`npm run demo:payments`。
 
 這是可直接執行的 adapter 協定範例，使用注入的 HTTP fixtures，無外部請求、無扣款、無 DB 寫入，不需金鑰或清理。每家應輸出 fixture=true、checkout_created=true、相符的 receipt 和明確的 capability manifest。Stripe／應援示範 NT$1200，易支付示範 CNY 1200。
 

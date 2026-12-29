@@ -24,7 +24,7 @@ Keys never reach the browser. The chat page sends the key once to its own server
 
 ## Run it
 
-Requires Node.js 24, npm and Docker. From the repository root:
+Requires Node.js 22.12 or newer, npm and Docker. From the repository root:
 
 ```sh
 npm ci
