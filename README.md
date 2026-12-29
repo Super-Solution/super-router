@@ -39,7 +39,7 @@ Packages are published under the `@supersolutions` scope, for example `@supersol
 
 ## Quick start
 
-Requires Node.js 24, npm and Docker. Run everything from the repository root.
+Requires Node.js 22.12 or newer, npm and Docker. Run everything from the repository root.
 
 ```sh
 npm ci

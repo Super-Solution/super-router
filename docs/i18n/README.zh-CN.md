@@ -36,7 +36,7 @@
 
 ## 快速运行
 
-需要 Node.js 24、npm、Docker。请在仓库根目录执行。
+需要 Node.js 22.12 以上、npm、Docker。请在仓库根目录执行。
 
 ```sh
 npm ci

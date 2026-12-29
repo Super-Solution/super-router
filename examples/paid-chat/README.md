@@ -6,7 +6,7 @@
 
 ## 啟動
 
-需 Node 24、npm、Docker。從 repository root 執行：
+需 Node 22.12 以上、npm、Docker。從 repository root 執行：
 
 ```sh
 npm ci

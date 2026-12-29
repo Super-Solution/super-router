@@ -5,7 +5,7 @@
   "license": "Apache-2.0",
   "type": "module",
   "engines": {
-    "node": ">=24 <25"
+    "node": ">=22.12"
   },
   "workspaces": [
     "packages/contracts",
@@ -53,7 +53,7 @@
   },
   "devDependencies": {
     "@types/express": "4.17.25",
-    "@types/node": "24.10.1",
+    "@types/node": "22.20.8",
     "@types/pg": "8.23.1",
     "express": "4.22.3",
     "fastify": "5.12.8",

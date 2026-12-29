@@ -11,7 +11,7 @@ npm run db:up
 npm run demo
 ```
 
-需 Node.js 24 與 Docker。資料庫只綁 `127.0.0.1:25432`；若使用自己的資料庫，設定 `DATABASE_URL`。請使用專屬開發資料庫，migration 會建立 `sr_*` tables。
+需 Node.js 22.12 以上與 Docker。資料庫只綁 `127.0.0.1:25432`；若使用自己的資料庫，設定 `DATABASE_URL`。請使用專屬開發資料庫，migration 會建立 `sr_*` tables。
 
 範例每次建立新的 demo workspace，啟動隨機 localhost port，透過 SDK 消費 SSE，查詢結果與帳目，再重送相同 key 驗證只執行一次。預期：
 

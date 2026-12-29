@@ -6,7 +6,7 @@
 
 | 主題 | 決定 | 後果 |
 | --- | --- | --- |
-| Runtime | Node.js 24.x；本次驗證 24.21.0 | 暫不支援其他 major、瀏覽器或 edge runtime |
+| Runtime | Node.js 24.x；本次驗證 24.21.0 | 暫不支援其他 major、瀏覽器或 edge runtime（2026-12-29 更新：改為 `>=22.12`，見 README） |
 | 語言／建置 | TypeScript 5.9.3、ES modules、npm workspaces、各包輸出 declarations | 根目錄 build 依序編譯六個套件，lockfile 固定依賴 |
 | 套件命名／授權 | 本地 `@supersolutions/super-router-*`，private + UNLICENSED（2026-11-07 更新：改為 `@supersolutions` npm scope、Apache-2.0、可發佈，見 README） | 此列為 P0 當時決定；授權與 scope 已於 2026-11-07 由 SUPER SOLUTION LABS INC 決定 |
 | 儲存 | PostgreSQL 17；本地容器 17.6 | 實際交易測試，不以記憶體資料庫代替；image digest 在驗證紀錄保留 |

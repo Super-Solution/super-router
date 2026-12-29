@@ -11,7 +11,7 @@ npm run db:up
 npm run demo:subscription
 ```
 
-需要 Node.js 24 與 Docker。可用 `DATABASE_URL` 指向專屬開發 DB；不要對正式資料庫執行範例。
+需要 Node.js 22.12 以上與 Docker。可用 `DATABASE_URL` 指向專屬開發 DB；不要對正式資料庫執行範例。
 
 ## 可觀察流程
 
