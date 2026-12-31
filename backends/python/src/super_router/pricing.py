@@ -8,10 +8,15 @@ TypeScript BigInt reference exactly. conformance/pricing.v1.json is the shared t
 
 from __future__ import annotations
 
+import json
 import re
 from collections.abc import Mapping
+from importlib.resources import files
 from math import gcd
 from typing import Any
+
+# errors.json is copied from conformance/errors.v1.json by scripts/export-errors.mjs.
+_ERRORS: dict[str, Any] = json.loads((files(__package__) / "errors.json").read_text(encoding="utf-8"))
 
 CREDIT_ATOMS = 1_000_000_000
 MEDIA_KEYS = ("images", "video_ms", "audio_ms", "tasks")
@@ -20,6 +25,12 @@ TOKEN_KEYS = ("input", "cached", "cache_write", "output")
 _INTEGER = re.compile(r"[1-9][0-9]{0,29}")
 _ATOMS = re.compile(r"0|[1-9][0-9]{0,29}")
 _ID = re.compile(r"[a-zA-Z0-9_.:/-]+")
+
+
+def error_help(code: str) -> dict[str, str]:
+    """What an error code means and what to do next: the ``message`` and ``hint`` of an error body."""
+    text = _ERRORS["codes"].get(code, _ERRORS["fallback"])
+    return {"message": str(text["message"]), "hint": str(text["hint"])}
 
 
 class RouterError(Exception):

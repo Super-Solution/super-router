@@ -39,19 +39,20 @@ const idem = {
   required: true,
   schema: { type: "string", minLength: 1, maxLength: 200 },
 };
-// The error body of every non-2xx answer (docs/API_SPEC.md section 5). `message` appears only when the server has a
-// readable explanation (an unsupported reasoning effort, thinking's sampling and forced tool choice limits, an
-// unsupported_parameter); `details` only with structured facts.
+// The error body of every non-2xx answer (docs/API_SPEC.md section 5).
+// `message` says what happened and `hint` what to do next (texts per code: conformance/errors.v1.json);
+// `details` only with structured facts.
 const errorBody = {
   type: "object",
   required: ["error"],
   properties: {
     error: {
       type: "object",
-      required: ["code", "retryable"],
+      required: ["code", "message", "hint", "retryable"],
       properties: {
         code: { type: "string" },
         message: { type: "string" },
+        hint: { type: "string" },
         retryable: { type: "boolean" },
         request_id: { type: "string" },
         details: {

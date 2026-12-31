@@ -403,9 +403,10 @@ func (h *handler) infer(w http.ResponseWriter, r *http.Request, p contracts.Prin
 			return err
 		}
 		// The stream is already open: end it with the failure as a final event.
-		code := errorOf(err).Code
+		failure := errorOf(err)
+		message, hint := failure.Help()
 		arm()
-		_ = writeEvent(w, "request.failed", map[string]any{"type": "request.failed", "request_id": *requestID, "error": map[string]string{"code": code}})
+		_ = writeEvent(w, "request.failed", map[string]any{"type": "request.failed", "request_id": *requestID, "error": map[string]string{"code": failure.Code, "message": message, "hint": hint}})
 		if f, ok := w.(http.Flusher); ok {
 			f.Flush()
 		}
@@ -519,10 +520,8 @@ func (h *handler) fail(w http.ResponseWriter, err error, requestID string) {
 	if re.Status >= 500 {
 		h.log.Error("request failed", "code", re.Code, "request_id", requestID, "error", err)
 	}
-	body := map[string]any{"code": re.Code, "retryable": retryable}
-	if re.Message != "" {
-		body["message"] = re.Message
-	}
+	message, hint := re.Help()
+	body := map[string]any{"code": re.Code, "message": message, "hint": hint, "retryable": retryable}
 	if requestID != "" {
 		body["request_id"] = requestID
 	}

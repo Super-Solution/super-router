@@ -45,6 +45,16 @@ type RouterError struct {
 
 func (e *RouterError) Error() string { return e.Code }
 
+// Help is what the error means and what to do next: the message and hint of an error body. Message, when set,
+// replaces the standard message.
+func (e *RouterError) Help() (message, hint string) {
+	message, hint = ErrorHelp(e.Code)
+	if e.Message != "" {
+		message = e.Message
+	}
+	return message, hint
+}
+
 func fail(code string, status int) *RouterError { return &RouterError{Code: code, Status: status} }
 
 // MediaRate prices one media meter: Atoms per Per units.

@@ -30,7 +30,7 @@ from .contracts import (
     parse_invocation,
     parse_service,
 )
-from .pricing import RouterError
+from .pricing import RouterError, error_help
 from .router import DataStore, Router, publish_credit_rate_version
 from .routing import route
 
@@ -262,7 +262,7 @@ def create_app(
         error = exc if isinstance(exc, RouterError) else RouterError("internal_error", 500)
         if error.status >= 500:
             log.error("request failed code=%s request_id=%s", error.code, request_id, exc_info=exc)
-        body: Json = {"code": error.code, "retryable": error.retryable}
+        body: Json = {"code": error.code, **error_help(error.code), "retryable": error.retryable}
         if error.message is not None:
             body["message"] = error.message
         if request_id:
@@ -420,7 +420,8 @@ def create_app(
                 raise
             if not x.disconnected.is_set():
                 code = exc.code if isinstance(exc, RouterError) else "internal_error"
-                failed = {"type": "request.failed", "request_id": request_id, "error": {"code": code}}
+                failure = {"code": code, **error_help(code)}
+                failed = {"type": "request.failed", "request_id": request_id, "error": failure}
                 with contextlib.suppress(_ClientGone):
                     await x.write(_sse("request.failed", failed), False)
             return request_id

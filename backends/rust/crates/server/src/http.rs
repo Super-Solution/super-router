@@ -49,16 +49,16 @@ impl From<InferError> for ApiError {
     }
 }
 
-/// `{"error":{"code","message"?,"retryable","request_id"?,"details"?}}` with the error's status.
+/// `{"error":{"code","message","hint","retryable","request_id"?,"details"?}}` with the error's status.
 pub(crate) fn error_response(e: &ApiError) -> Response {
     if e.error.status >= 500 {
         tracing::error!(code = %e.error.code, request_id = e.request_id.as_deref().unwrap_or(""), error = e.internal.as_deref().unwrap_or(""), "request failed");
     }
     let mut body = Map::new();
     body.insert("code".into(), Value::String(e.error.code.clone()));
-    if let Some(message) = &e.error.message {
-        body.insert("message".into(), Value::String(message.to_string()));
-    }
+    let (message, hint) = e.error.help();
+    body.insert("message".into(), Value::String(message.to_string()));
+    body.insert("hint".into(), Value::String(hint.to_string()));
     body.insert("retryable".into(), Value::Bool(e.error.retryable));
     if let Some(id) = e.request_id.as_deref().filter(|id| !id.is_empty()) {
         body.insert("request_id".into(), Value::String(id.to_string()));
