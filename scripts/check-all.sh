@@ -18,6 +18,7 @@ ts() {
   npm run format:check
   node scripts/check-npm-release.mjs "$(node -p "require('./package.json').version")" >/dev/null
   npx tsx --test --test-concurrency=1 tests/*.test.ts
+  node scripts/check-readme-imports.mjs
 }
 go_() {
   step "Go: gofmt, vet, race tests"
