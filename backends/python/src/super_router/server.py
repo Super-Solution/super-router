@@ -21,7 +21,15 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Any, Protocol
 
-from .contracts import REASONING_LEVELS, Json, Principal, StreamEvent, parse_invocation, parse_service
+from .contracts import (
+    REASONING_LEVELS,
+    Json,
+    Principal,
+    StreamEvent,
+    default_output_tokens,
+    parse_invocation,
+    parse_service,
+)
 from .pricing import RouterError
 from .router import DataStore, Router, publish_credit_rate_version
 from .routing import route
@@ -285,7 +293,7 @@ def create_app(
                     "id": s["id"],
                     "version": s["version"],
                     **({"tier": s["tier"]} if s.get("tier") else {}),
-                    "max_output_tokens": s["max_output_tokens"],
+                    "max_output_tokens": default_output_tokens(s),
                     **_service_reasoning(s),
                     "price": s["price"],
                 }
