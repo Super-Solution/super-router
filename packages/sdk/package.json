@@ -4,6 +4,9 @@
   "description": "HTTP client for a SuperRouter server: requests, SSE streaming, replay state and cancellation.",
   "license": "Apache-2.0",
   "type": "module",
+  "engines": {
+    "node": ">=22.12"
+  },
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",

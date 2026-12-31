@@ -1,0 +1,56 @@
+# Super Router
+
+> Sell an AI capability: define a Service, choose the models behind it, set prices and credits, and serve it over
+> HTTP and SSE with idempotent, exact billing. Packages are `@supersolutions/super-router-<name>`. Apache-2.0.
+
+## Call a running router
+
+The Service (`chat` below) must be published first (`POST /v1/admin/service-versions`). `npm run demo` sets one up.
+
+```sh
+npm install @supersolutions/super-router-sdk
+```
+
+```ts
+import { SuperRouterClient } from "@supersolutions/super-router-sdk";
+
+const client = new SuperRouterClient("http://127.0.0.1:3410", process.env.SUPERROUTER_API_KEY!);
+const answer = await client.infer(
+  {
+    service: "chat",
+    customer_id: "customer_demo",
+    payer_mode: "developer",
+    input: { messages: [{ role: "user", content: "Hello" }] },
+    limits: { max_output_tokens: 32, timeout_ms: 30000 },
+    stream: false,
+  },
+  crypto.randomUUID(), // Idempotency-Key: reuse it when you retry this call
+);
+```
+
+`client.stream(input, key)` yields events; the last one is `request.completed` or `request.failed`.
+
+## HTTP
+
+- `Authorization: Bearer <key>`. Every POST also needs `Idempotency-Key`.
+- `GET /v1/me` says what the key may do. `GET /v1/services` lists what it may call. `POST /v1/inferences` calls one.
+- All routes and schemas: `docs/generated/openapi.json`.
+
+## When a call fails
+
+The body is `{"error":{"code","message","hint","retryable","request_id"?,"details"?}}`. Do what `hint` says.
+Every code and its hint is in `conformance/errors.v1.json`.
+
+- Retrying: keep the same `Idempotency-Key`; a replay answers 303 with the request's status and charges nothing.
+- `execution_unknown`: the provider may have done the work. Do not send a new key; read `GET /v1/requests/{id}`.
+
+## Run it locally
+
+Node.js 22.12+ and Docker. In a checkout: `npm ci && npm run build && npm run db:up && npm run demo`.
+The demo uses a mock model, so it spends nothing.
+
+## More
+
+- `README.md`: packages and what each does.
+- `backends/README.md`: the Go, Python and Rust data planes, and what each implements.
+- `AGENTS.md`: how to change this repository.

@@ -492,6 +492,55 @@ for (const [path, description] of [
       responses: { "200": { description }, ...errors },
     },
   };
+paths["/v1/me"] = {
+  get: {
+    operationId: "getMe",
+    responses: {
+      "200": {
+        description:
+          "What the presented key may do: key_id, customer_id (set for a customer key), scopes and service_ids.",
+        content: {
+          "application/json": {
+            schema: {
+              type: "object",
+              required: ["key_id", "customer_id", "scopes", "service_ids"],
+              properties: {
+                key_id: { type: ["string", "null"] },
+                customer_id: { type: ["string", "null"] },
+                scopes: { type: "array", items: { type: "string" } },
+                service_ids: {
+                  type: ["array", "null"],
+                  items: { type: "string" },
+                },
+              },
+            },
+          },
+        },
+      },
+      ...errors,
+    },
+  },
+};
+paths["/v1/admin/requests"] = {
+  get: {
+    operationId: "listRecentRequests",
+    parameters: [
+      {
+        name: "limit",
+        in: "query",
+        schema: { type: "integer", minimum: 1, maximum: 200, default: 50 },
+      },
+      { name: "customer_id", in: "query", schema: { type: "string" } },
+    ],
+    responses: {
+      "200": {
+        description:
+          "Newest requests with their attempts and settled amounts (operations:read). No prompts or answers.",
+      },
+      ...errors,
+    },
+  },
+};
 paths["/v1/integrations/payments/{id}/events"] = {
   post: {
     operationId: "sandboxPaymentEvent",

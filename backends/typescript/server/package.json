@@ -4,6 +4,9 @@
   "description": "HTTP and SSE server for SuperRouter: createRouterServer and payment integration wiring.",
   "license": "Apache-2.0",
   "type": "module",
+  "engines": {
+    "node": ">=22.12"
+  },
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",

@@ -4,6 +4,9 @@
   "description": "Mount a fetch-style handler ((Request) => Response) on Node http, Express and Fastify. No framework dependency.",
   "license": "Apache-2.0",
   "type": "module",
+  "engines": {
+    "node": ">=22.12"
+  },
   "exports": {
     ".": { "types": "./dist/index.d.ts", "import": "./dist/index.js" },
     "./node": { "types": "./dist/node.d.ts", "import": "./dist/node.js" },

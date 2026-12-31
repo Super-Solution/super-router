@@ -3,6 +3,9 @@
   "version": "0.6.0",
   "description": "React billing components for SuperRouter: pricing table, checkout status, credit balance, paywall and usage summary.",
   "type": "module",
+  "engines": {
+    "node": ">=22.12"
+  },
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",

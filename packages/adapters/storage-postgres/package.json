@@ -4,6 +4,9 @@
   "description": "PostgreSQL store for SuperRouter: migrations, tenant scoping, accounts, buckets, journal, requests, outbox and recovery.",
   "license": "Apache-2.0",
   "type": "module",
+  "engines": {
+    "node": ">=22.12"
+  },
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
