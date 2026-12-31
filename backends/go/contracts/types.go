@@ -371,6 +371,26 @@ func (s Service) AllOfferings() []Offering {
 	return all
 }
 
+// DefaultOutputTokens is the output limit a call that names none gets: the Service's own cap, lowered to the most
+// any enabled offering takes (an offering that sets none counts as DefaultOutputTokens), so that leaving the limit
+// out is never refused for being above what the models accept.
+func (s Service) DefaultOutputTokens() int64 {
+	var best int64
+	for _, o := range s.AllOfferings() {
+		c := o.MaxOutputTokens
+		if c == MaxOutputTokens {
+			c = DefaultOutputTokens
+		}
+		if o.Enabled && c > best {
+			best = c
+		}
+	}
+	if best == 0 {
+		return s.MaxOutputTokens
+	}
+	return min(best, s.MaxOutputTokens)
+}
+
 // Task is a bounded media or tool task instead of chat messages. Meter names a custom unit (or a media meter)
 // that bills it instead of the kind's own meter.
 type Task struct {
@@ -417,11 +437,14 @@ func (l Limits) MarshalJSON() ([]byte, error) {
 	return json.Marshal(out)
 }
 
-// MaxOutputTokens is the largest output one model call may be asked for: wide enough for today's long-output models
-// (128,000). MaxTimeoutMs is the longest a request may run, in milliseconds.
+// MaxOutputTokens is the largest output one model call may be asked for. It is also what an omitted
+// max_output_tokens on a Service or an offering means: no cap of its own. DefaultOutputTokens is what such an
+// offering counts as when a call names no limit: a value every provider accepts. MaxTimeoutMs is the longest a
+// request may run, in milliseconds.
 const (
-	MaxOutputTokens = 131072
-	MaxTimeoutMs    = 600000
+	MaxOutputTokens     = 1_000_000
+	DefaultOutputTokens = 65_536
+	MaxTimeoutMs        = 600000
 )
 
 // Sampling holds the sampling controls. Every field is optional; a provider that cannot carry one refuses the request

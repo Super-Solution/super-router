@@ -172,7 +172,7 @@ func (h *handler) route(w http.ResponseWriter, r *http.Request, requestID *strin
 			if levels := serviceReasoning(s); levels != nil {
 				reasoning = map[string][]string{"levels": levels}
 			}
-			data = append(data, entry{s.ID, s.Version, s.Tier, s.MaxOutputTokens, reasoning, s.Price})
+			data = append(data, entry{s.ID, s.Version, s.Tier, s.DefaultOutputTokens(), reasoning, s.Price})
 		}
 		writeJSON(w, http.StatusOK, map[string]any{"data": data, "next_cursor": nil})
 		return nil
