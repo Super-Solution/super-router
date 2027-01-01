@@ -8,6 +8,8 @@ The durable `DataStore` (`PostgresStore`) and the control plane (`ControlPlane`)
 npm install @supersolutions/super-router-storage-postgres
 ```
 
+ESM only: from CommonJS, `require()` fails with `ERR_PACKAGE_PATH_NOT_EXPORTED`; use `import`, or `await import('@supersolutions/super-router-storage-postgres')`.
+
 ```ts
 import { PostgresStore } from "@supersolutions/super-router-storage-postgres";
 

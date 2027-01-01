@@ -8,6 +8,8 @@ The background half of a SuperRouter deployment. `runRecoveryWorker` (or the `su
 npm install @supersolutions/super-router-worker
 ```
 
+ESM only: from CommonJS, `require()` fails with `ERR_PACKAGE_PATH_NOT_EXPORTED`; use `import`, or `await import('@supersolutions/super-router-worker')`.
+
 ```ts
 import { runRecoveryWorker } from "@supersolutions/super-router-worker";
 ```

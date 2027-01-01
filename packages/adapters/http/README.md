@@ -8,6 +8,8 @@ Bridges a `(Request) => Response` handler, which is what `super-router-server` e
 npm install @supersolutions/super-router-fetch-adapters
 ```
 
+ESM only: from CommonJS, `require()` fails with `ERR_PACKAGE_PATH_NOT_EXPORTED`; use `import`, or `await import('@supersolutions/super-router-fetch-adapters')`.
+
 ```ts
 import { nodeListener } from "@supersolutions/super-router-fetch-adapters/node";
 import { createServer } from "node:http";

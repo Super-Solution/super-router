@@ -8,6 +8,8 @@ Server-side helpers for selling credit: `validatePreset` and `publishPreset` (id
 npm install @supersolutions/super-router-billing-presets
 ```
 
+ESM only: from CommonJS, `require()` fails with `ERR_PACKAGE_PATH_NOT_EXPORTED`; use `import`, or `await import('@supersolutions/super-router-billing-presets')`.
+
 ```ts
 import { createCustomerBillingBFF } from "@supersolutions/super-router-billing-presets";
 ```

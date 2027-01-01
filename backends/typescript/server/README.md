@@ -8,6 +8,8 @@ Serves the SuperRouter API over HTTP and server-sent events. `createRouterHandle
 npm install @supersolutions/super-router-server
 ```
 
+ESM only: from CommonJS, `require()` fails with `ERR_PACKAGE_PATH_NOT_EXPORTED`; use `import`, or `await import('@supersolutions/super-router-server')`.
+
 ```ts
 import { createRouterServer } from "@supersolutions/super-router-server";
 ```

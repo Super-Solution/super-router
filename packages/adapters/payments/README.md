@@ -8,6 +8,8 @@ Hosted-checkout adapters behind one `PaymentAdapter` interface: `StripePayments`
 npm install @supersolutions/super-router-payments
 ```
 
+ESM only: from CommonJS, `require()` fails with `ERR_PACKAGE_PATH_NOT_EXPORTED`; use `import`, or `await import('@supersolutions/super-router-payments')`.
+
 ```ts
 import { StripePayments } from "@supersolutions/super-router-payments";
 ```
