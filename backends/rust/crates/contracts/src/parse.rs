@@ -66,6 +66,9 @@ fn integral_numbers(v: &mut Value) {
 /// Where a document holds a nested object. `serde` fills a struct from a JSON array too (field by field, in order),
 /// which the reference refuses, so these are checked before decoding. `[]` walks the items of an array and `*` the
 /// values of an object.
+/// The most messages one call takes: an agent's history grows by two or more a step. The body limit bounds the bytes.
+const MAX_INPUT_MESSAGES: usize = 2000;
+
 const SERVICE_OBJECTS: &[&str] = &[
     "price",
     "price.media.*",
@@ -307,7 +310,7 @@ fn valid_invocation(i: &Invocation) -> bool {
     if i.service_version.is_some_and(|v| !(1..=MAX_SAFE).contains(&v)) {
         return false;
     }
-    if i.input.messages.len() > 100 {
+    if i.input.messages.len() > MAX_INPUT_MESSAGES {
         return false;
     }
     // Each message's own shape is checked as it is decoded (`Message`'s `Deserialize`).

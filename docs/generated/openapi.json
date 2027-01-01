@@ -278,7 +278,7 @@
             "properties": {
               "messages": {
                 "default": [],
-                "maxItems": 100,
+                "maxItems": 2000,
                 "type": "array",
                 "items": {
                   "anyOf": [

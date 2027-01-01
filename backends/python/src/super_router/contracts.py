@@ -26,6 +26,8 @@ from .pricing import MEDIA_KEYS, RouterError
 MAX_OUTPUT_TOKENS = 1_000_000
 DEFAULT_OUTPUT_TOKENS = 65_536
 MAX_TIMEOUT_MS = 600000
+# The most messages one call takes: an agent's history grows by two or more a step. The body limit bounds the bytes.
+MAX_INPUT_MESSAGES = 2000
 
 KIND_METER = {"image": "images", "video": "video_ms", "audio": "audio_ms", "task": "tasks"}
 MAX_SAFE = 2**53 - 1
@@ -439,7 +441,7 @@ def _invocation(value: Any) -> Json:
     )
     inp = _object(obj["input"], (), ("messages", "task"))
     messages = []
-    for m in _list(inp.get("messages", []), 0, 100):
+    for m in _list(inp.get("messages", []), 0, MAX_INPUT_MESSAGES):
         message = _object(m, ("role", "content"))
         if message["role"] not in ("system", "user", "assistant"):
             raise _fail()

@@ -25,6 +25,10 @@ var KindMeter = map[string]string{"image": "images", "video": "video_ms", "audio
 
 const maxSafe = 1<<53 - 1
 
+// maxInputMessages is the most messages one call takes: an agent's history grows by two or more a step. The body
+// limit bounds the bytes.
+const maxInputMessages = 2000
+
 var (
 	schemaNameRe = regexp.MustCompile(`^[a-zA-Z0-9_-]{1,64}$`)
 	idRe         = regexp.MustCompile(`^[a-zA-Z0-9_.:/-]+$`)
@@ -567,7 +571,7 @@ func validInvocation(in *Invocation) bool {
 		return false
 	}
 	// Each message's own shape is checked as it is decoded (Message.UnmarshalJSON).
-	if in.Input.Messages == nil || len(in.Input.Messages) > 100 || !validToolUse(in) {
+	if in.Input.Messages == nil || len(in.Input.Messages) > maxInputMessages || !validToolUse(in) {
 		return false
 	}
 	if t := in.Input.Task; t != nil && (!isTaskKind(t.Kind) || !validContent(t.Prompt) ||

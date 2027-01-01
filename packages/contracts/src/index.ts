@@ -1,6 +1,8 @@
 import { ERROR_HELP, UNKNOWN_ERROR_HELP } from "./errors.generated.js";
 import { z } from "zod";
 export { z };
+/** The most messages one call takes: an agent's history grows by two or more a step. The body limit bounds the bytes. */
+export const MAX_INPUT_MESSAGES = 2000;
 export const atoms = z.string().regex(/^(0|[1-9][0-9]{0,29})$/);
 const id = z
   .string()
@@ -281,7 +283,7 @@ export const Invocation = z
     payer_mode: z.literal("developer").default("developer"),
     input: z
       .object({
-        messages: z.array(InputMessage).max(100).default([]),
+        messages: z.array(InputMessage).max(MAX_INPUT_MESSAGES).default([]),
         // No defaults here: a request without tools must keep its exact canonical form and idempotency digest.
         tools: z.array(Tool).min(1).max(64).optional(),
         tool_choice: ToolChoice.optional(),
