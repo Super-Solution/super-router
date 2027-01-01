@@ -173,7 +173,11 @@ func run(ctx context.Context, getenv func(string) string, logger *slog.Logger, r
 	if auth == nil {
 		auth = server.StaticKeys([]server.Key{{Secret: apiKey, Principal: owner}})
 	}
-	api, err := server.Handler(server.Options{Router: rt, Store: store, Logger: logger, Auth: auth})
+	maxBody, err := maxBodyBytes(getenv)
+	if err != nil {
+		return err
+	}
+	api, err := server.Handler(server.Options{Router: rt, Store: store, Logger: logger, Auth: auth, MaxInferenceBodyBytes: maxBody})
 	if err != nil {
 		return err
 	}

@@ -14,7 +14,7 @@ from dataplane_runner import DATA, DIGEST_KEY
 from super_router.contracts import Principal, parse_service
 from super_router.pricing import RouterError
 from super_router.router import MockProvider, Router
-from super_router.server import Key, StaticKeys, create_app
+from super_router.server import MAX_INFERENCE_BODY_BYTES, Key, StaticKeys, create_app
 from super_router.stores.memory import MemoryStore
 
 pytestmark = pytest.mark.anyio
@@ -152,16 +152,16 @@ async def test_errors(make, name, method, path, key, idem, payload, status, erro
 
 
 async def test_body_limit(make):
-    # Every route except inference keeps the 256 KB cap; inference and the dry run allow 4 MB (API_SPEC.md).
+    # Every route except inference keeps the 256 KB cap; inference and the dry run allow 10 MiB by default (API_SPEC.md).
     f = await make()
     huge = '{"x":"' + "a" * 256_000 + '"}'
     res = await f.do("POST", "/v1/admin/service-versions", "owner-key", "k", huge)
     assert res.status_code == 413 and code(res) == "body_too_large"
     res = await f.do("POST", "/v1/inferences", "owner-key", "k", '{"x":"' + "a" * 300_000 + '"}')
     assert res.status_code == 400 and code(res) == "invalid_request"
-    res = await f.do("POST", "/v1/inferences", "owner-key", "k2", '{"x":"' + "a" * 4_000_000 + '"}')
+    res = await f.do("POST", "/v1/inferences", "owner-key", "k2", '{"x":"' + "a" * MAX_INFERENCE_BODY_BYTES + '"}')
     assert res.status_code == 413 and code(res) == "body_too_large"
-    res = await f.do("POST", "/v1/admin/routing/dry-run", "owner-key", "k3", '{"x":"' + "a" * 4_000_000 + '"}')
+    res = await f.do("POST", "/v1/admin/routing/dry-run", "owner-key", "k3", '{"x":"' + "a" * MAX_INFERENCE_BODY_BYTES + '"}')
     assert res.status_code == 413 and code(res) == "body_too_large"
 
 
@@ -178,7 +178,7 @@ async def test_body_limit_without_content_length(make):
         assert res.status_code == 413 and code(res) == "body_too_large"
         res = await c.post("/v1/inferences", headers=headers, content=chunks(300))
         assert res.status_code == 400 and code(res) == "invalid_json"
-        res = await c.post("/v1/inferences", headers=headers, content=chunks(4100))
+        res = await c.post("/v1/inferences", headers=headers, content=chunks(MAX_INFERENCE_BODY_BYTES // 1000 + 100))
         assert res.status_code == 413 and code(res) == "body_too_large"
 
 

@@ -92,6 +92,8 @@ pub struct Config {
     pub health: Option<HealthPolicy>,
     /// Requests a minute per client address and the trusted proxy hops; `None` is no limit.
     pub rate_limit: Option<(NonZeroU32, usize)>,
+    /// `SUPERROUTER_MAX_BODY_BYTES`, the largest inference body.
+    pub max_body_bytes: Option<usize>,
     pub mock: bool,
 }
 
@@ -142,6 +144,18 @@ fn rate_limit(get: &dyn Fn(&str) -> Option<String>) -> Result<Option<(NonZeroU32
         .filter(|n| n.get() <= 1_000_000)
         .ok_or("SUPERROUTER_RATE_LIMIT_PER_MINUTE must be a whole number from 1 to 1000000")?;
     Ok(Some((per_minute, hops.unwrap_or(0))))
+}
+
+/// `SUPERROUTER_MAX_BODY_BYTES`, the largest inference body. Unset means the server's default.
+fn max_body_bytes(get: &dyn Fn(&str) -> Option<String>) -> Result<Option<usize>, String> {
+    get("SUPERROUTER_MAX_BODY_BYTES")
+        .map(|raw| {
+            raw.parse::<usize>()
+                .ok()
+                .filter(|n| (256_000..=64 << 20).contains(n))
+                .ok_or_else(|| "SUPERROUTER_MAX_BODY_BYTES must be an integer from 256000 to 67108864".to_string())
+        })
+        .transpose()
 }
 
 /// `SUPERROUTER_HEALTH` and the policy variables. Policy variables without `on` are an error, not a silent no-op.
@@ -215,6 +229,7 @@ impl Config {
             gemini_base_url: get("GEMINI_BASE_URL").map(|v| valid_base_url("GEMINI_BASE_URL", &v)).transpose()?,
             health: health_policy(&get)?,
             rate_limit: rate_limit(&get)?,
+            max_body_bytes: max_body_bytes(&get)?,
             mock: get("SUPERROUTER_MOCK").as_deref() == Some("1"),
         })
     }
@@ -290,6 +305,9 @@ pub async fn run(cfg: Config, shutdown: CancellationToken, ready: Option<oneshot
     });
     let mut options = Options::new(router, store.clone(), auth);
     options.windows = windows;
+    if let Some(n) = cfg.max_body_bytes {
+        options.max_inference_body_bytes = n;
+    }
     let mut app = handler(options);
     if let Some((per_minute, hops)) = cfg.rate_limit {
         app = limited(app, RateLimit::per_minute(per_minute).trusted_hops(hops));

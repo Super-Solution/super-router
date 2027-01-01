@@ -25,17 +25,6 @@ var KindMeter = map[string]string{"image": "images", "video": "video_ms", "audio
 
 const maxSafe = 1<<53 - 1
 
-// maxInputMessages is the most messages one call takes: an agent's history grows by two or more a step. The body
-// limit bounds the bytes.
-const maxInputMessages = 2000
-
-// maxMessageChars is the most UTF-16 units one message's text may hold: a long system prompt, a long answer or a
-// tool's whole result.
-const maxMessageChars = 256_000
-
-// maxTools is the most tools one call offers a model. A provider may allow fewer; that is its answer to give.
-const maxTools = 256
-
 var (
 	schemaNameRe = regexp.MustCompile(`^[a-zA-Z0-9_-]{1,64}$`)
 	idRe         = regexp.MustCompile(`^[a-zA-Z0-9_.:/-]+$`)
@@ -578,10 +567,10 @@ func validInvocation(in *Invocation) bool {
 		return false
 	}
 	// Each message's own shape is checked as it is decoded (Message.UnmarshalJSON).
-	if in.Input.Messages == nil || len(in.Input.Messages) > maxInputMessages || !validToolUse(in) {
+	if in.Input.Messages == nil || !validToolUse(in) {
 		return false
 	}
-	if t := in.Input.Task; t != nil && (!isTaskKind(t.Kind) || !validContent(t.Prompt) ||
+	if t := in.Input.Task; t != nil && (!isTaskKind(t.Kind) || t.Prompt == "" ||
 		t.Meter != "" && !pricing.ValidUnitName(t.Meter) && !isMedia(t.Meter)) {
 		return false
 	}
@@ -642,11 +631,6 @@ func validRejects(r *[]string) bool {
 	}
 	return true
 }
-
-func validContent(s string) bool { n := length(s); return n >= 1 && n <= 32000 }
-
-// A message's text may hold a long system prompt, a long answer or a tool's whole result.
-func validMessageText(s string) bool { n := length(s); return n >= 1 && n <= maxMessageChars }
 
 // Valid reports whether every meter is a non-negative safe integer, as the reference requires of provider usage.
 func (m Meters) Valid() bool {

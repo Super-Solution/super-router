@@ -39,9 +39,10 @@ use crate::time::parse_rfc3339_millis;
 
 /// The most one request body may hold, except on the inference routes.
 pub const MAX_BODY_BYTES: usize = 256_000;
-/// The most an invocation body may hold (`POST /v1/inferences` and the routing dry run): a tool-calling
-/// conversation carries tool results of up to 256,000 characters each. It is read only after authentication.
-pub const MAX_INFERENCE_BODY_BYTES: usize = 4_000_000;
+/// The default most an invocation body may hold (`POST /v1/inferences` and the routing dry run), which carries the
+/// whole conversation, tool schemas, tool results and images. It is the one size limit on an inference
+/// ([`Options::max_inference_body_bytes`] changes it), and it is read only after authentication.
+pub const MAX_INFERENCE_BODY_BYTES: usize = 10 << 20;
 
 /// Reports the session and weekly usage windows of a principal for `GET /v1/windows`. Stores that track them
 /// implement it; without one the endpoint answers `resource_not_found`.
@@ -60,11 +61,13 @@ pub struct Options {
     pub mode: String,
     /// Backs `GET /v1/windows`, when the store has windows.
     pub windows: Option<Arc<dyn WindowsSource>>,
+    /// The largest inference body, in bytes. [`Options::new`] sets [`MAX_INFERENCE_BODY_BYTES`].
+    pub max_inference_body_bytes: usize,
 }
 
 impl Options {
     pub fn new(router: Arc<Router>, store: Arc<dyn DataStore>, auth: Arc<dyn Authenticator>) -> Self {
-        Self { router, store, auth, mode: String::new(), windows: None }
+        Self { router, store, auth, mode: String::new(), windows: None, max_inference_body_bytes: MAX_INFERENCE_BODY_BYTES }
     }
 }
 
@@ -74,12 +77,20 @@ struct Shared {
     auth: Arc<dyn Authenticator>,
     mode: String,
     windows: Option<Arc<dyn WindowsSource>>,
+    max_inference_body_bytes: usize,
 }
 
 /// Builds the HTTP API.
 pub fn handler(options: Options) -> axum::Router {
     let mode = if options.mode.is_empty() { "self-host".to_string() } else { options.mode };
-    let shared = Arc::new(Shared { router: options.router, store: options.store, auth: options.auth, mode, windows: options.windows });
+    let shared = Arc::new(Shared {
+        router: options.router,
+        store: options.store,
+        auth: options.auth,
+        mode,
+        windows: options.windows,
+        max_inference_body_bytes: options.max_inference_body_bytes,
+    });
     axum::Router::new().fallback(serve).with_state(shared)
 }
 
@@ -153,7 +164,7 @@ impl Shared {
             return Ok(json(StatusCode::OK, &json!({ "data": data, "next_cursor": null })));
         }
         if *method == Method::POST && path == "/v1/inferences" {
-            let raw = read_body(&parts.headers, body, MAX_INFERENCE_BODY_BYTES).await?;
+            let raw = read_body(&parts.headers, body, self.max_inference_body_bytes).await?;
             return self.infer(p, raw, key).await;
         }
         if segments.len() >= 3 && segments[0] == "v1" && segments[1] == "requests" && segments.len() <= 4 {
@@ -210,7 +221,7 @@ impl Shared {
         }
         if *method == Method::POST && path == "/v1/admin/routing/dry-run" {
             require(&p, "routing:write")?;
-            let raw = read_body(&parts.headers, body, MAX_INFERENCE_BODY_BYTES).await?;
+            let raw = read_body(&parts.headers, body, self.max_inference_body_bytes).await?;
             let input = parse_invocation(&raw)?;
             let service = self.store.get_service(&p, &input.service, input.service_version).await?;
             let (candidates, excluded) = super_router_routing::route(&service, &input)?;

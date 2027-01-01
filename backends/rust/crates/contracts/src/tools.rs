@@ -8,13 +8,7 @@ use serde::ser::SerializeMap;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use serde_json::{Map, Value};
 
-use crate::parse::{MAX_MESSAGE_CHARS, MAX_TOOLS};
 use crate::types::Invocation;
-
-/// String limits count code points, as the reference's do.
-fn length(s: &str) -> usize {
-    s.chars().count()
-}
 
 fn is_token(s: &str, max: usize) -> bool {
     (1..=max).contains(&s.len()) && s.bytes().all(|c| c.is_ascii_alphanumeric() || c == b'_' || c == b'-')
@@ -127,7 +121,7 @@ impl<'de> Deserialize<'de> for ContentPart {
         let Value::Object(o) = Value::deserialize(d)? else { return Err(invalid()) };
         match o.get("type").and_then(Value::as_str) {
             Some("text") if only(&o, &["type", "text"]) => match o.get("text") {
-                Some(Value::String(t)) if (1..=MAX_MESSAGE_CHARS).contains(&length(t)) => Ok(Self::Text { text: t.clone() }),
+                Some(Value::String(t)) if !t.is_empty() => Ok(Self::Text { text: t.clone() }),
                 _ => Err(invalid()),
             },
             Some("image") if only(&o, &["type", "url", "detail"]) => {
@@ -197,8 +191,8 @@ impl<'de> Deserialize<'de> for Message {
         let invalid = || D::Error::custom("invalid");
         let Value::Object(o) = Value::deserialize(d)? else { return Err(invalid()) };
         let role = o.get("role").and_then(Value::as_str).ok_or_else(invalid)?.to_string();
-        let text = |key: &str, max: usize| match o.get(key) {
-            Some(Value::String(s)) if length(s) <= max => Some(s.clone()),
+        let text = |key: &str| match o.get(key) {
+            Some(Value::String(s)) => Some(s.clone()),
             _ => None,
         };
         let mut out = Message { role: role.clone(), ..Message::default() };
@@ -208,17 +202,16 @@ impl<'de> Deserialize<'de> for Message {
                     return Err(invalid());
                 }
                 if o.contains_key("content") {
-                    out.content = text("content", MAX_MESSAGE_CHARS).filter(|s| !s.is_empty()).ok_or_else(invalid)?;
+                    out.content = text("content").filter(|s| !s.is_empty()).ok_or_else(invalid)?;
                 }
                 let calls: Vec<ToolCall> = serde_json::from_value(o["tool_calls"].clone()).map_err(|_| invalid())?;
                 let calls_ok = calls.iter().all(|c| {
                     valid_tool_call_id(&c.id)
                         && valid_tool_name(&c.name)
-                        && length(&c.arguments) <= 256_000
                         && is_json_object(&c.arguments)
                         && c.signature.as_deref().is_none_or(valid_signature)
                 });
-                if !(1..=64).contains(&calls.len()) || !calls_ok {
+                if calls.is_empty() || !calls_ok {
                     return Err(invalid());
                 }
                 out.tool_calls = Some(calls);
@@ -228,10 +221,10 @@ impl<'de> Deserialize<'de> for Message {
                     return Err(invalid());
                 }
                 match &o["content"] {
-                    Value::String(s) if (1..=MAX_MESSAGE_CHARS).contains(&length(s)) => out.content = s.clone(),
+                    Value::String(s) if !s.is_empty() => out.content = s.clone(),
                     Value::Array(_) if role == "user" => {
                         let parts: Vec<ContentPart> = serde_json::from_value(o["content"].clone()).map_err(|_| invalid())?;
-                        if !(1..=32).contains(&parts.len()) {
+                        if parts.is_empty() {
                             return Err(invalid());
                         }
                         out.parts = Some(parts);
@@ -243,8 +236,8 @@ impl<'de> Deserialize<'de> for Message {
                 if !only(&o, &["role", "tool_call_id", "content", "is_error"]) {
                     return Err(invalid());
                 }
-                out.tool_call_id = text("tool_call_id", 128).filter(|s| valid_tool_call_id(s)).ok_or_else(invalid)?;
-                out.content = text("content", MAX_MESSAGE_CHARS).ok_or_else(invalid)?;
+                out.tool_call_id = text("tool_call_id").filter(|s| valid_tool_call_id(s)).ok_or_else(invalid)?;
+                out.content = text("content").ok_or_else(invalid)?;
                 out.is_error = match o.get("is_error") {
                     None => None,
                     Some(Value::Bool(b)) => Some(*b),
@@ -272,11 +265,8 @@ pub fn js_trim(s: &str) -> &str {
 }
 
 /// An `https:` URL of at most 4096 UTF-16 units with no whitespace, or a base64 data URL of a png, jpeg, gif or webp
-/// image (at most 3,000,000 code points).
+/// image. The request body limit bounds the bytes.
 pub fn valid_image_url(u: &str) -> bool {
-    if length(u) > 3_000_000 {
-        return false;
-    }
     if let Some(rest) = u.strip_prefix("data:image/") {
         let Some((kind, data)) = rest.split_once(";base64,") else { return false };
         let body = data.trim_end_matches('=');
@@ -310,7 +300,7 @@ pub(crate) fn json_depth(v: &Value, limit: i32) -> bool {
 }
 
 fn valid_tool(t: &Tool) -> bool {
-    let description_ok = t.description.as_deref().is_none_or(|d| (1..=4096).contains(&length(d)));
+    let description_ok = t.description.as_deref().is_none_or(|d| !d.is_empty());
     let schema = Value::Object(t.input_schema.clone());
     valid_tool_name(&t.name) && description_ok && t.input_schema.get("type") == Some(&Value::from("object")) && json_depth(&schema, 32)
 }
@@ -320,7 +310,7 @@ fn valid_tool(t: &Tool) -> bool {
 pub(crate) fn valid_tool_use(i: &Invocation) -> bool {
     let input = &i.input;
     if let Some(tools) = &input.tools {
-        if !(1..=MAX_TOOLS).contains(&tools.len()) || !tools.iter().all(valid_tool) {
+        if tools.is_empty() || !tools.iter().all(valid_tool) {
             return false;
         }
     }

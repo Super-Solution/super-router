@@ -35,8 +35,9 @@ from .router import DataStore, Router, publish_credit_rate_version
 from .routing import route
 
 MAX_BODY_BYTES = 256_000
-# POST /v1/inferences and the routing dry run carry whole conversations, tool schemas and images (API_SPEC.md: 4 MB).
-MAX_INFERENCE_BODY_BYTES = 4_000_000
+# POST /v1/inferences and the routing dry run carry whole conversations, tool schemas and images (API_SPEC.md: 10 MiB by default).
+# The default size of an inference body, the one size limit on an inference (see ``create_app``).
+MAX_INFERENCE_BODY_BYTES = 10 << 20
 # A response write that the client still has not taken after this long ends the stream (see ``create_app``).
 STREAM_STALL_SECONDS = 30.0
 
@@ -208,10 +209,12 @@ def create_app(
     mode: str = "self-host",
     logger: logging.Logger | None = None,
     stream_stall: float = STREAM_STALL_SECONDS,
+    max_inference_body_bytes: int = MAX_INFERENCE_BODY_BYTES,
 ) -> Callable[[Scope, Receive, Send], Awaitable[None]]:
     """The ASGI application. ``mode`` is "self-host" (default) or "cloud"; cloud mode forbids bring-your-own-key
     offerings and protects platform pricing from API keys. ``stream_stall`` is how long, in seconds, one response
-    write may wait for a client that has stopped reading before the stream is ended and the provider call stopped."""
+    write may wait for a client that has stopped reading before the stream is ended and the provider call stopped.
+    ``max_inference_body_bytes`` is the largest inference body."""
     log = logger or _log
 
     async def app(scope: Scope, receive: Receive, send: Send) -> None:
@@ -301,7 +304,7 @@ def create_app(
             ]
             await x.json(200, {"data": data, "next_cursor": None})
         elif method == "POST" and path == "/v1/inferences":
-            return await _infer(x, p, await body(MAX_INFERENCE_BODY_BYTES), key)
+            return await _infer(x, p, await body(max_inference_body_bytes), key)
         elif len(segments) in (3, 4) and segments[0] == "v1" and segments[1] == "requests":
             id = segments[2]
             if len(segments) == 4 and segments[3] == "cancel" and method == "POST":
@@ -346,7 +349,7 @@ def create_app(
             await x.json(201, await store.publish(p, service, mode))
         elif method == "POST" and path == "/v1/admin/routing/dry-run":
             need("routing:write")
-            inv = parse_invocation(await body(MAX_INFERENCE_BODY_BYTES))
+            inv = parse_invocation(await body(max_inference_body_bytes))
             service = await store.get_service(p, inv["service"], inv.get("service_version"))
             candidates, excluded = route(service, inv)
             await x.json(

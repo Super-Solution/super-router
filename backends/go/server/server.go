@@ -31,9 +31,10 @@ import (
 // MaxBodyBytes caps every request body except inference ones.
 const MaxBodyBytes = 256_000
 
-// MaxInferenceBodyBytes caps POST /v1/inferences and the routing dry run, whose bodies carry tool schemas, tool
-// results and images. They are only read after the caller has authenticated.
-const MaxInferenceBodyBytes = 4_000_000
+// MaxInferenceBodyBytes is the default cap on POST /v1/inferences and the routing dry run, whose bodies carry the
+// whole conversation, tool schemas, tool results and images. It is the one size limit on an inference
+// (Options.MaxInferenceBodyBytes raises or lowers it). They are only read after the caller has authenticated.
+const MaxInferenceBodyBytes = 10 << 20
 
 // Authenticator turns a bearer token into a principal. Return a *contracts.RouterError "invalid_key" (401)
 // for an unknown or revoked key. Implement it to back keys with a database or a JWT verifier.
@@ -97,6 +98,8 @@ type Options struct {
 	// the connection open but stops reading would otherwise hold the request, its provider call and its
 	// reservation until it closed, long past the request's own deadline.
 	StreamStall time.Duration
+	// MaxInferenceBodyBytes is the largest inference body. Zero means MaxInferenceBodyBytes.
+	MaxInferenceBodyBytes int64
 }
 
 type handler struct {
@@ -116,6 +119,9 @@ func Handler(o Options) (http.Handler, error) {
 	}
 	if o.Logger == nil {
 		o.Logger = slog.Default()
+	}
+	if o.MaxInferenceBodyBytes <= 0 {
+		o.MaxInferenceBodyBytes = MaxInferenceBodyBytes
 	}
 	h := &handler{Options: o, log: o.Logger}
 	return http.HandlerFunc(h.serve), nil
@@ -177,7 +183,7 @@ func (h *handler) route(w http.ResponseWriter, r *http.Request, requestID *strin
 		writeJSON(w, http.StatusOK, map[string]any{"data": data, "next_cursor": nil})
 		return nil
 	case r.Method == http.MethodPost && path == "/v1/inferences":
-		body, err := readBodyUpTo(w, r, MaxInferenceBodyBytes)
+		body, err := readBodyUpTo(w, r, h.MaxInferenceBodyBytes)
 		if err != nil {
 			return err
 		}
@@ -262,7 +268,7 @@ func (h *handler) route(w http.ResponseWriter, r *http.Request, requestID *strin
 		if !p.HasScope("routing:write") {
 			return contracts.NewError("scope_denied", 403)
 		}
-		body, err := readBodyUpTo(w, r, MaxInferenceBodyBytes)
+		body, err := readBodyUpTo(w, r, h.MaxInferenceBodyBytes)
 		if err != nil {
 			return err
 		}

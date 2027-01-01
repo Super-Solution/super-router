@@ -14,7 +14,7 @@ export const ERROR_HELP: Record<string, { message: string; hint: string }> = {
   },
   "body_too_large": {
     "message": "The request body is larger than the server accepts.",
-    "hint": "Send a smaller body: at most 4 MB for inferences, 256 kB elsewhere."
+    "hint": "Send a smaller body: at most 10 MiB for inferences by default (SUPERROUTER_MAX_BODY_BYTES), 256 kB elsewhere."
   },
   "budget_exceeded": {
     "message": "The call would cost more than its limit allows.",

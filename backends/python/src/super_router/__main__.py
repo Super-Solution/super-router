@@ -39,7 +39,7 @@ from typing import Any
 
 from .contracts import Principal, Provider
 from .router import DataStore, MockProvider, Router
-from .server import Authenticator, Key, StaticKeys, create_app
+from .server import MAX_INFERENCE_BODY_BYTES, Authenticator, Key, StaticKeys, create_app
 from .stores.memory import MemoryStore
 
 _API_KEY = re.compile(r"^sr_[a-f0-9]{64}$")
@@ -112,6 +112,11 @@ async def serve(
     if not host or not (port.isascii() and port.isdigit()):
         raise ConfigError("ADDR must be host:port")
 
+    raw_max = env("SUPERROUTER_MAX_BODY_BYTES", str(MAX_INFERENCE_BODY_BYTES))
+    max_body = int(raw_max) if raw_max.isascii() and raw_max.isdigit() else 0
+    if not 256_000 <= max_body <= 64 << 20:
+        raise ConfigError("SUPERROUTER_MAX_BODY_BYTES must be an integer from 256000 to 67108864")
+
     health = env("SUPERROUTER_HEALTH")
     if health not in ("", "off", "on"):
         raise ConfigError('SUPERROUTER_HEALTH must be "on" or "off"')
@@ -163,7 +168,13 @@ async def serve(
         ("invoke", "service:write", "billing:write", "billing:read", "operations:read", "routing:write"),
     )
     router = Router(store, providers, digest_key)
-    app = create_app(router, store, auth or StaticKeys([Key(api_key, owner)]), logger=_log)
+    app = create_app(
+        router,
+        store,
+        auth or StaticKeys([Key(api_key, owner)]),
+        logger=_log,
+        max_inference_body_bytes=max_body,
+    )
 
     class Server(uvicorn.Server):
         """We own signal handling, so shutdown ends in our cleanup and a normal exit, not a re-raised signal."""

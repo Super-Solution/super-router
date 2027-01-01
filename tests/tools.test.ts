@@ -639,7 +639,9 @@ test("inference bodies may exceed the general limit, up to their own", async () 
     },
   });
   assert.equal(accepted.status, 200);
-  const refused = await post(JSON.stringify({ pad: "x".repeat(4_000_001) }));
+  const refused = await post(
+    JSON.stringify({ pad: "x".repeat((10 << 20) + 1) }),
+  );
   assert.equal(refused.status, 413);
 });
 

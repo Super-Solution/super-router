@@ -17,8 +17,11 @@ import {
 import type { ControlPlane } from "@supersolutions/super-router-storage-postgres";
 
 const MAX_BODY_BYTES = 256_000;
-/** Inference bodies carry tool schemas, tool results and images. Only read after the caller has authenticated. */
-const MAX_INFERENCE_BODY_BYTES = 4_000_000;
+/**
+ * The default size of an inference body, which carries the whole conversation, tool schemas, tool results and
+ * images. It is the one size limit on an inference, and it is only read after the caller has authenticated.
+ */
+export const MAX_INFERENCE_BODY_BYTES = 10 << 20;
 /**
  * Read a request body of at most MAX_BODY_BYTES. The declared length is checked first, and the stream is read
  * chunk by chunk and cancelled the moment it passes the limit, so a chunked body with no Content-Length cannot make
@@ -226,6 +229,8 @@ export interface RouterHandlerOptions {
   /** Static API keys (self-host), or the control plane (cloud: database-backed keys, payments, admin API). */
   keys: { key: string; principal: Principal }[] | ControlPlane;
   mode?: "cloud" | "self-host";
+  /** The largest inference body, in bytes. Defaults to {@link MAX_INFERENCE_BODY_BYTES}. */
+  maxInferenceBodyBytes?: number;
 }
 /**
  * The whole HTTP API as a fetch-style handler. Mount it on anything that can pass a web `Request`:
@@ -235,7 +240,13 @@ export interface RouterHandlerOptions {
 export function createRouterHandler(
   options: RouterHandlerOptions,
 ): (request: Request) => Promise<Response> {
-  const { router, store, keys, mode = "self-host" } = options;
+  const {
+    router,
+    store,
+    keys,
+    mode = "self-host",
+    maxInferenceBodyBytes = MAX_INFERENCE_BODY_BYTES,
+  } = options;
   if (mode === "cloud" && Array.isArray(keys))
     throw new Error("cloud_requires_control_plane_authentication");
   const control = Array.isArray(keys) ? undefined : keys;
@@ -443,9 +454,7 @@ export function createRouterHandler(
         });
       }
       if (req.method === "POST" && path === "/v1/inferences") {
-        const input = Invocation.parse(
-          await body(req, MAX_INFERENCE_BODY_BYTES),
-        );
+        const input = Invocation.parse(await body(req, maxInferenceBodyBytes));
         return await infer(router, principal, input, key, req.signal);
       }
       const match = /^\/v1\/requests\/([^/]+)(\/cancel)?$/.exec(path);
@@ -515,9 +524,7 @@ export function createRouterHandler(
       if (req.method === "POST" && path === "/v1/admin/routing/dry-run") {
         if (!principal.scopes.includes("routing:write"))
           throw new RouterError("scope_denied", 403);
-        const input = Invocation.parse(
-          await body(req, MAX_INFERENCE_BODY_BYTES),
-        );
+        const input = Invocation.parse(await body(req, maxInferenceBodyBytes));
         const s = await store.getService(
           principal,
           input.service,

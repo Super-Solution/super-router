@@ -1,12 +1,6 @@
 import { ERROR_HELP, UNKNOWN_ERROR_HELP } from "./errors.generated.js";
 import { z } from "zod";
 export { z };
-/** The most messages one call takes: an agent's history grows by two or more a step. The body limit bounds the bytes. */
-export const MAX_INPUT_MESSAGES = 2000;
-/** The most UTF-16 units one message's text may hold: a long system prompt, a long answer or a tool's whole result. */
-export const MAX_MESSAGE_CHARS = 256_000;
-/** The most tools one call offers a model. A provider may allow fewer; that is its answer to give. */
-export const MAX_TOOLS = 256;
 export const atoms = z.string().regex(/^(0|[1-9][0-9]{0,29})$/);
 const id = z
   .string()
@@ -96,14 +90,14 @@ export const ToolCall = z
   .object({
     id: toolCallId,
     name: toolName,
-    arguments: z.string().max(256000).refine(isJsonObject),
+    arguments: z.string().refine(isJsonObject),
   })
   .strict();
 export type ToolCall = z.infer<typeof ToolCall>;
 export const Tool = z
   .object({
     name: toolName,
-    description: z.string().min(1).max(4096).optional(),
+    description: z.string().min(1).optional(),
     input_schema: z
       .record(z.string(), z.unknown())
       .refine((s) => s.type === "object" && jsonDepth(s, 32)),
@@ -117,7 +111,6 @@ export const ToolChoice = z.union([
 export type ToolChoice = z.infer<typeof ToolChoice>;
 const imageUrl = z
   .string()
-  .max(3_000_000)
   .refine(
     (url) =>
       /^data:image\/(png|jpeg|gif|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(
@@ -129,7 +122,7 @@ export const ContentPart = z.union([
   z
     .object({
       type: z.literal("text"),
-      text: z.string().min(1).max(MAX_MESSAGE_CHARS),
+      text: z.string().min(1),
     })
     .strict(),
   z
@@ -145,27 +138,27 @@ export const InputMessage = z.union([
   z
     .object({
       role: z.enum(["system", "user", "assistant"]),
-      content: z.string().min(1).max(MAX_MESSAGE_CHARS),
+      content: z.string().min(1),
     })
     .strict(),
   z
     .object({
       role: z.literal("user"),
-      content: z.array(ContentPart).min(1).max(32),
+      content: z.array(ContentPart).min(1),
     })
     .strict(),
   z
     .object({
       role: z.literal("assistant"),
-      content: z.string().min(1).max(MAX_MESSAGE_CHARS).optional(),
-      tool_calls: z.array(ToolCall).min(1).max(64),
+      content: z.string().min(1).optional(),
+      tool_calls: z.array(ToolCall).min(1),
     })
     .strict(),
   z
     .object({
       role: z.literal("tool"),
       tool_call_id: toolCallId,
-      content: z.string().max(MAX_MESSAGE_CHARS),
+      content: z.string(),
       is_error: z.boolean().optional(),
     })
     .strict(),
@@ -290,12 +283,12 @@ export const Invocation = z
     payer_mode: z.literal("developer").default("developer"),
     input: z
       .object({
-        messages: z.array(InputMessage).max(MAX_INPUT_MESSAGES).default([]),
+        messages: z.array(InputMessage).default([]),
         // No defaults here: a request without tools must keep its exact canonical form and idempotency digest.
-        tools: z.array(Tool).min(1).max(MAX_TOOLS).optional(),
+        tools: z.array(Tool).min(1).optional(),
         tool_choice: ToolChoice.optional(),
         task: z
-          .object({ kind: TaskKind, prompt: z.string().min(1).max(32000) })
+          .object({ kind: TaskKind, prompt: z.string().min(1) })
           .strict()
           .optional(),
       })
