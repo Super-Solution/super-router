@@ -29,6 +29,13 @@ const maxSafe = 1<<53 - 1
 // limit bounds the bytes.
 const maxInputMessages = 2000
 
+// maxMessageChars is the most UTF-16 units one message's text may hold: a long system prompt, a long answer or a
+// tool's whole result.
+const maxMessageChars = 256_000
+
+// maxTools is the most tools one call offers a model. A provider may allow fewer; that is its answer to give.
+const maxTools = 256
+
 var (
 	schemaNameRe = regexp.MustCompile(`^[a-zA-Z0-9_-]{1,64}$`)
 	idRe         = regexp.MustCompile(`^[a-zA-Z0-9_.:/-]+$`)
@@ -637,6 +644,9 @@ func validRejects(r *[]string) bool {
 }
 
 func validContent(s string) bool { n := length(s); return n >= 1 && n <= 32000 }
+
+// A message's text may hold a long system prompt, a long answer or a tool's whole result.
+func validMessageText(s string) bool { n := length(s); return n >= 1 && n <= maxMessageChars }
 
 // Valid reports whether every meter is a non-negative safe integer, as the reference requires of provider usage.
 func (m Meters) Valid() bool {

@@ -68,6 +68,10 @@ fn integral_numbers(v: &mut Value) {
 /// values of an object.
 /// The most messages one call takes: an agent's history grows by two or more a step. The body limit bounds the bytes.
 const MAX_INPUT_MESSAGES: usize = 2000;
+/// The most UTF-16 units one message's text may hold: a long system prompt, a long answer or a tool's whole result.
+pub(crate) const MAX_MESSAGE_CHARS: usize = 256_000;
+/// The most tools one call offers a model. A provider may allow fewer; that is its answer to give.
+pub(crate) const MAX_TOOLS: usize = 256;
 
 const SERVICE_OBJECTS: &[&str] = &[
     "price",

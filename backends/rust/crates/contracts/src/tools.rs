@@ -8,6 +8,7 @@ use serde::ser::SerializeMap;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use serde_json::{Map, Value};
 
+use crate::parse::{MAX_MESSAGE_CHARS, MAX_TOOLS};
 use crate::types::Invocation;
 
 /// String limits count code points, as the reference's do.
@@ -126,7 +127,7 @@ impl<'de> Deserialize<'de> for ContentPart {
         let Value::Object(o) = Value::deserialize(d)? else { return Err(invalid()) };
         match o.get("type").and_then(Value::as_str) {
             Some("text") if only(&o, &["type", "text"]) => match o.get("text") {
-                Some(Value::String(t)) if (1..=32_000).contains(&length(t)) => Ok(Self::Text { text: t.clone() }),
+                Some(Value::String(t)) if (1..=MAX_MESSAGE_CHARS).contains(&length(t)) => Ok(Self::Text { text: t.clone() }),
                 _ => Err(invalid()),
             },
             Some("image") if only(&o, &["type", "url", "detail"]) => {
@@ -207,7 +208,7 @@ impl<'de> Deserialize<'de> for Message {
                     return Err(invalid());
                 }
                 if o.contains_key("content") {
-                    out.content = text("content", 32_000).filter(|s| !s.is_empty()).ok_or_else(invalid)?;
+                    out.content = text("content", MAX_MESSAGE_CHARS).filter(|s| !s.is_empty()).ok_or_else(invalid)?;
                 }
                 let calls: Vec<ToolCall> = serde_json::from_value(o["tool_calls"].clone()).map_err(|_| invalid())?;
                 let calls_ok = calls.iter().all(|c| {
@@ -227,7 +228,7 @@ impl<'de> Deserialize<'de> for Message {
                     return Err(invalid());
                 }
                 match &o["content"] {
-                    Value::String(s) if (1..=32_000).contains(&length(s)) => out.content = s.clone(),
+                    Value::String(s) if (1..=MAX_MESSAGE_CHARS).contains(&length(s)) => out.content = s.clone(),
                     Value::Array(_) if role == "user" => {
                         let parts: Vec<ContentPart> = serde_json::from_value(o["content"].clone()).map_err(|_| invalid())?;
                         if !(1..=32).contains(&parts.len()) {
@@ -243,7 +244,7 @@ impl<'de> Deserialize<'de> for Message {
                     return Err(invalid());
                 }
                 out.tool_call_id = text("tool_call_id", 128).filter(|s| valid_tool_call_id(s)).ok_or_else(invalid)?;
-                out.content = text("content", 256_000).ok_or_else(invalid)?;
+                out.content = text("content", MAX_MESSAGE_CHARS).ok_or_else(invalid)?;
                 out.is_error = match o.get("is_error") {
                     None => None,
                     Some(Value::Bool(b)) => Some(*b),
@@ -319,7 +320,7 @@ fn valid_tool(t: &Tool) -> bool {
 pub(crate) fn valid_tool_use(i: &Invocation) -> bool {
     let input = &i.input;
     if let Some(tools) = &input.tools {
-        if !(1..=64).contains(&tools.len()) || !tools.iter().all(valid_tool) {
+        if !(1..=MAX_TOOLS).contains(&tools.len()) || !tools.iter().all(valid_tool) {
             return false;
         }
     }

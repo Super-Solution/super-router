@@ -296,7 +296,7 @@
                         "content": {
                           "type": "string",
                           "minLength": 1,
-                          "maxLength": 32000
+                          "maxLength": 256000
                         }
                       },
                       "required": [
@@ -328,7 +328,7 @@
                                   "text": {
                                     "type": "string",
                                     "minLength": 1,
-                                    "maxLength": 32000
+                                    "maxLength": 256000
                                   }
                                 },
                                 "required": [
@@ -383,7 +383,7 @@
                         "content": {
                           "type": "string",
                           "minLength": 1,
-                          "maxLength": 32000
+                          "maxLength": 256000
                         },
                         "tool_calls": {
                           "minItems": 1,
@@ -451,7 +451,7 @@
               },
               "tools": {
                 "minItems": 1,
-                "maxItems": 64,
+                "maxItems": 256,
                 "type": "array",
                 "items": {
                   "type": "object",

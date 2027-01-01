@@ -120,7 +120,7 @@ func (p *ContentPart) UnmarshalJSON(data []byte) error {
 			Type string `json:"type"`
 			Text string `json:"text"`
 		}
-		if strictDecode(data, &t) != nil || !validContent(t.Text) {
+		if strictDecode(data, &t) != nil || !validMessageText(t.Text) {
 			return errInvalid
 		}
 		*p = ContentPart{Type: "text", Text: t.Text}
@@ -216,7 +216,7 @@ func (m *Message) UnmarshalJSON(data []byte) error {
 				return errInvalid
 			}
 			if raw, ok := fields["content"]; ok {
-				s, ok := text(raw, 32000)
+				s, ok := text(raw, maxMessageChars)
 				if !ok || s == "" {
 					return errInvalid
 				}
@@ -246,7 +246,7 @@ func (m *Message) UnmarshalJSON(data []byte) error {
 		if !ok || !only("role", "content") {
 			return errInvalid
 		}
-		if s, ok := text(raw, 32000); ok {
+		if s, ok := text(raw, maxMessageChars); ok {
 			if s == "" {
 				return errInvalid
 			}
@@ -263,7 +263,7 @@ func (m *Message) UnmarshalJSON(data []byte) error {
 		if json.Unmarshal(fields["tool_call_id"], &out.ToolCallID) != nil || !toolCallIDRe.MatchString(out.ToolCallID) {
 			return errInvalid
 		}
-		s, ok := text(fields["content"], 256000)
+		s, ok := text(fields["content"], maxMessageChars)
 		if !ok {
 			return errInvalid
 		}
@@ -428,7 +428,7 @@ func validTool(t Tool) bool {
 // one, no tools on a task, and every tool result answering an earlier, still open call of the step before it.
 func validToolUse(in *Invocation) bool {
 	tools, choice := in.Input.Tools, in.Input.ToolChoice
-	if tools != nil && (len(tools) < 1 || len(tools) > 64) {
+	if tools != nil && (len(tools) < 1 || len(tools) > maxTools) {
 		return false
 	}
 	names := map[string]bool{}

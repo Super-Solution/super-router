@@ -141,9 +141,9 @@ invocation("several system messages", {
     user,
   ],
 });
-invocation("64 tools", {
+invocation("256 tools", {
   messages: [user],
-  tools: Array.from({ length: 64 }, (_, i) => ({
+  tools: Array.from({ length: 256 }, (_, i) => ({
     name: "t" + i,
     input_schema: { type: "object" },
   })),
@@ -265,9 +265,9 @@ invocation("tools with stream", { messages: [user], tools: [lookup] }, (v) => {
 // Refused.
 const refused: Record<string, Json> = {
   "empty tools": { messages: [user], tools: [] },
-  "65 tools": {
+  "257 tools": {
     messages: [user],
-    tools: Array.from({ length: 65 }, (_, i) => ({
+    tools: Array.from({ length: 257 }, (_, i) => ({
       name: "t" + i,
       input_schema: { type: "object" },
     })),
@@ -453,9 +453,9 @@ const refused: Record<string, Json> = {
   "empty text part": {
     messages: [{ role: "user", content: [{ type: "text", text: "" }] }],
   },
-  "text part 32001": {
+  "text part 256001": {
     messages: [
-      { role: "user", content: [{ type: "text", text: "x".repeat(32001) }] },
+      { role: "user", content: [{ type: "text", text: "x".repeat(256001) }] },
     ],
   },
   "image over http": {

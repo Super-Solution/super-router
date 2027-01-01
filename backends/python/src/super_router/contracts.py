@@ -28,6 +28,8 @@ DEFAULT_OUTPUT_TOKENS = 65_536
 MAX_TIMEOUT_MS = 600000
 # The most messages one call takes: an agent's history grows by two or more a step. The body limit bounds the bytes.
 MAX_INPUT_MESSAGES = 2000
+# The most UTF-16 units one message's text may hold: a long system prompt, a long answer or a tool's whole result.
+MAX_MESSAGE_CHARS = 256_000
 
 KIND_METER = {"image": "images", "video": "video_ms", "audio": "audio_ms", "task": "tasks"}
 MAX_SAFE = 2**53 - 1
@@ -445,7 +447,7 @@ def _invocation(value: Any) -> Json:
         message = _object(m, ("role", "content"))
         if message["role"] not in ("system", "user", "assistant"):
             raise _fail()
-        messages.append({"role": message["role"], "content": _string(message["content"], 1, 32000)})
+        messages.append({"role": message["role"], "content": _string(message["content"], 1, MAX_MESSAGE_CHARS)})
     parsed_input: Json = {"messages": messages}
     if "task" in inp:
         task = _object(inp["task"], ("kind", "prompt"))

@@ -3,6 +3,10 @@ import { z } from "zod";
 export { z };
 /** The most messages one call takes: an agent's history grows by two or more a step. The body limit bounds the bytes. */
 export const MAX_INPUT_MESSAGES = 2000;
+/** The most UTF-16 units one message's text may hold: a long system prompt, a long answer or a tool's whole result. */
+export const MAX_MESSAGE_CHARS = 256_000;
+/** The most tools one call offers a model. A provider may allow fewer; that is its answer to give. */
+export const MAX_TOOLS = 256;
 export const atoms = z.string().regex(/^(0|[1-9][0-9]{0,29})$/);
 const id = z
   .string()
@@ -123,7 +127,10 @@ const imageUrl = z
   );
 export const ContentPart = z.union([
   z
-    .object({ type: z.literal("text"), text: z.string().min(1).max(32000) })
+    .object({
+      type: z.literal("text"),
+      text: z.string().min(1).max(MAX_MESSAGE_CHARS),
+    })
     .strict(),
   z
     .object({
@@ -138,7 +145,7 @@ export const InputMessage = z.union([
   z
     .object({
       role: z.enum(["system", "user", "assistant"]),
-      content: z.string().min(1).max(32000),
+      content: z.string().min(1).max(MAX_MESSAGE_CHARS),
     })
     .strict(),
   z
@@ -150,7 +157,7 @@ export const InputMessage = z.union([
   z
     .object({
       role: z.literal("assistant"),
-      content: z.string().min(1).max(32000).optional(),
+      content: z.string().min(1).max(MAX_MESSAGE_CHARS).optional(),
       tool_calls: z.array(ToolCall).min(1).max(64),
     })
     .strict(),
@@ -158,7 +165,7 @@ export const InputMessage = z.union([
     .object({
       role: z.literal("tool"),
       tool_call_id: toolCallId,
-      content: z.string().max(256000),
+      content: z.string().max(MAX_MESSAGE_CHARS),
       is_error: z.boolean().optional(),
     })
     .strict(),
@@ -285,7 +292,7 @@ export const Invocation = z
       .object({
         messages: z.array(InputMessage).max(MAX_INPUT_MESSAGES).default([]),
         // No defaults here: a request without tools must keep its exact canonical form and idempotency digest.
-        tools: z.array(Tool).min(1).max(64).optional(),
+        tools: z.array(Tool).min(1).max(MAX_TOOLS).optional(),
         tool_choice: ToolChoice.optional(),
         task: z
           .object({ kind: TaskKind, prompt: z.string().min(1).max(32000) })
