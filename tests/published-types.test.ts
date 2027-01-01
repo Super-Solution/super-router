@@ -34,7 +34,8 @@ test("published declarations only import packages whose types a consumer gets", 
     for (const file of readdirSync(join(dir, "dist"), { recursive: true }) as string[]) {
       if (!file.endsWith(".d.ts")) continue;
       seen++;
-      for (const [, spec] of readFileSync(join(dir, "dist", file), "utf8").matchAll(/(?:\bfrom\s+|\bimport\()["']([^."'][^"']*)["']/g)) {
+      for (const [, spec = ""] of readFileSync(join(dir, "dist", file), "utf8").matchAll(/(?:\bfrom\s+|\bimport\()["']([^."'][^"']*)["']/g)) {
+        if (!spec) continue;
         const name = spec.split("/").slice(0, spec.startsWith("@") ? 2 : 1).join("/");
         if (name.startsWith("node:") || builtinModules.includes(name) || name === pkg.name || name in (pkg.peerDependencies ?? {})) continue;
         if (!(name in declared)) problems.push(`${pkg.name}: ${file} imports ${name}, not a dependency`);
