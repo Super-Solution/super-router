@@ -308,8 +308,10 @@ func serviceDefaults(root map[string]any) bool {
 	}
 	setDefault(root, "required_labels", []any{})
 	setDefault(root, "unknown_score", json.Number("0"))
+	// Left out, a Service or an offering sets no output cap of its own.
+	setDefault(root, "max_output_tokens", json.Number(strconv.Itoa(MaxOutputTokens)))
 	ok := need(root, "id", "version", "mode", "offerings", "regions", "price", "max_attempts", "max_provider_cost",
-		"max_output_tokens", "weights", "cost_scale", "latency_scale_ms")
+		"weights", "cost_scale", "latency_scale_ms")
 	ok = ok && need(root["weights"], "cost", "latency", "reliability", "quality")
 	ok = ok && priceDefaults(root["price"]) && priceDefaults(root["platform_price"])
 	offerings, _ := root["offerings"].([]any)
@@ -321,8 +323,9 @@ func serviceDefaults(root map[string]any) bool {
 	for _, o := range offerings {
 		if m := object(o); m != nil {
 			setDefault(m, "labels", []any{})
+			setDefault(m, "max_output_tokens", json.Number(strconv.Itoa(MaxOutputTokens)))
 			ok = ok && need(m, "id", "provider", "model", "upstream_model", "region", "enabled", "source",
-				"max_input_tokens", "max_output_tokens", "price") && priceDefaults(m["price"])
+				"max_input_tokens", "price") && priceDefaults(m["price"])
 		}
 	}
 	return ok

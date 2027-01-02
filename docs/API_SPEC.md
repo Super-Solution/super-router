@@ -212,7 +212,8 @@ Publish 需驗證同租戶 references、能力、價格 asset、有限預算與�
 {
   "error": {
     "code": "no_eligible_offering",
-    "message": "沒有符合此服務限制的可用模型供應。",
+    "message": "No offering of the Service can take this call.",
+    "hint": "Run POST /v1/admin/routing/dry-run to see why each offering was excluded.",
     "retryable": false,
     "request_id": "req_demo",
     "details": {"reason_codes": ["region_mismatch"]}
@@ -234,7 +235,7 @@ Publish 需驗證同租戶 references、能力、價格 asset、有限預算與�
 | 502 | upstream_failed | 是否可重試由確定執行狀態決定 |
 | 503 | provider_unavailable、execution_unknown | `provider_unavailable`：沒有可用的供應轉接器；`execution_unknown`：結果不確定；兩者都保持 key，回應附 request ID 時先查 request 狀態，可能仍 pending |
 
-`message` 只在伺服器有可讀說明時出現（目前為 `unsupported_capability` 的推理強度、thinking sampling 與強制工具呼叫拒絕，以及 `unsupported_parameter`）；`details` 只在有結構化事實時出現（目前為 `window_limit_reached` 與 `unsupported_parameter` 的 `parameter`）。固定政策無候選回 422；暫時全部供應不可用回 503。Unknown 結果須附已有 request ID，不能因 HTTP 5xx 就認定未執行。
+每個錯誤都有 `message`（發生什麼事）與 `hint`（下一步怎麼做），文字依 `code` 定義在 `conformance/errors.v1.json`（改完跑 `node scripts/export-errors.mjs`，四個後端用同一份）；`unsupported_capability` 與 `unsupported_parameter` 的 `message` 可能寫出被拒的具體項目。`details` 只在有結構化事實時出現（目前為 `window_limit_reached` 與 `unsupported_parameter` 的 `parameter`）。固定政策無候選回 422；暫時全部供應不可用回 503。Unknown 結果須附已有 request ID，不能因 HTTP 5xx 就認定未執行。
 
 ## 6. 付款 ingress 與事件
 

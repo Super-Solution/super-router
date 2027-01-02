@@ -4,6 +4,9 @@
   "description": "Recovery worker for SuperRouter: releases expired reservations, re-settles usage, advances subscription periods.",
   "license": "Apache-2.0",
   "type": "module",
+  "engines": {
+    "node": ">=22.12"
+  },
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",

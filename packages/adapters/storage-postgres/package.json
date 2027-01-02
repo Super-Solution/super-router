@@ -4,6 +4,9 @@
   "description": "PostgreSQL store for SuperRouter: migrations, tenant scoping, accounts, buckets, journal, requests, outbox and recovery.",
   "license": "Apache-2.0",
   "type": "module",
+  "engines": {
+    "node": ">=22.12"
+  },
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
@@ -23,7 +26,8 @@
     "@supersolutions/super-router-contracts": "0.6.0",
     "pg": "8.23.1",
     "@supersolutions/super-router-core": "0.6.0",
-    "@supersolutions/super-router-payments": "0.6.0"
+    "@supersolutions/super-router-payments": "0.6.0",
+    "@types/pg": "8.23.1"
   },
   "author": "SUPER SOLUTION LABS INC",
   "repository": {

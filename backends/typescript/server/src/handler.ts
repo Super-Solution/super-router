@@ -12,6 +12,7 @@ import {
   type Principal,
   type Service,
   defaultOutputTokens,
+  errorHelp,
 } from "@supersolutions/super-router-contracts";
 import type { ControlPlane } from "@supersolutions/super-router-storage-postgres";
 
@@ -149,7 +150,7 @@ async function infer(
         sse({
           type: "request.failed",
           request_id: requestId,
-          error: { code: failure.code },
+          error: { code: failure.code, ...errorHelp(failure.code) },
         } as any),
       );
     }
@@ -538,6 +539,7 @@ export function createRouterHandler(
       return json(error.status, {
         error: {
           code: error.code,
+          ...errorHelp(error.code),
           ...(error.explanation === undefined
             ? {}
             : { message: error.explanation }),

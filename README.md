@@ -37,6 +37,15 @@ Folders group packages by role: `packages/` holds libraries (`adapters/` plug th
 
 Packages are published under the `@supersolutions` scope, for example `@supersolutions/super-router-core` and `@supersolutions/super-router-sdk`. The Rust data plane is published to crates.io as `super-router-*` (pricing, sse, contracts, routing, router, store-memory, store-postgres, provider-openai, provider-anthropic, provider-gemini, server), versioned separately from npm; the Go and Python backends are not published.
 
+## Install
+
+```sh
+npm install @supersolutions/super-router-sdk                                  # call a router
+npm install @supersolutions/super-router-core @supersolutions/super-router-server @supersolutions/super-router-storage-postgres   # run one
+```
+
+The full client example and the error format are in [llms.txt](llms.txt).
+
 ## Quick start
 
 Requires Node.js 22.12 or newer, npm and Docker. Run everything from the repository root.

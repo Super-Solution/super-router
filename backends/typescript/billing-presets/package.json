@@ -3,6 +3,9 @@
   "version": "0.6.0",
   "description": "Server-only billing presets for SuperRouter: preset validation, idempotent publishing and a customer billing BFF.",
   "type": "module",
+  "engines": {
+    "node": ">=22.12"
+  },
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",

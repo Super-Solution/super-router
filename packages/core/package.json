@@ -4,6 +4,9 @@
   "description": "Routing, BigInt pricing and the reserve / execute / settle flow of SuperRouter, with mock providers.",
   "license": "Apache-2.0",
   "type": "module",
+  "engines": {
+    "node": ">=22.12"
+  },
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",

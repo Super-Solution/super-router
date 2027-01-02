@@ -8,6 +8,8 @@ A small `fetch`-based client (`SuperRouterClient`) for the HTTP and SSE API that
 npm install @supersolutions/super-router-sdk
 ```
 
+ESM only: from CommonJS, `require()` fails with `ERR_PACKAGE_PATH_NOT_EXPORTED`; use `import`, or `await import('@supersolutions/super-router-sdk')`.
+
 ```ts
 import { SuperRouterClient } from "@supersolutions/super-router-sdk";
 

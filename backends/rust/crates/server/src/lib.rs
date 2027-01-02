@@ -327,7 +327,8 @@ fn event_stream(
             let mut data = Map::new();
             data.insert("type".into(), json!("request.failed"));
             data.insert("request_id".into(), json!(request_id));
-            data.insert("error".into(), json!({ "code": failure.error.code }));
+            let (message, hint) = failure.error.help();
+            data.insert("error".into(), json!({ "code": failure.error.code, "message": message, "hint": hint }));
             yield Ok(sse_frame("request.failed", &data));
         }
     });

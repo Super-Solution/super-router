@@ -8,6 +8,8 @@ The engine: `Router` reserves balance, routes an invocation to an offering, call
 npm install @supersolutions/super-router-core
 ```
 
+ESM only: from CommonJS, `require()` fails with `ERR_PACKAGE_PATH_NOT_EXPORTED`; use `import`, or `await import('@supersolutions/super-router-core')`.
+
 ```ts
 import { Router, MockProvider } from "@supersolutions/super-router-core";
 import { MemoryStore } from "@supersolutions/super-router-storage-memory";

@@ -49,6 +49,9 @@ export class SuperRouterClient {
         retryable:
           err?.retryable ?? [408, 429, 502, 503, 504].includes(r.status),
         details: err?.details,
+        explanation: err?.message,
+        // Older servers called it next_step.
+        hint: err?.hint ?? err?.next_step,
       });
     }
     return r;

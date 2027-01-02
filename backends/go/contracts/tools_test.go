@@ -80,8 +80,8 @@ func TestInvocationNeeds(t *testing.T) {
 		return in
 	}
 	for input, want := range map[string]Needs{
-		`{"messages":[{"role":"user","content":"hi"}]}`:                                                                                                                            {},
-		`{"messages":[{"role":"user","content":"hi"}],"tools":[{"name":"a","input_schema":{"type":"object"}}]}`:                                                                    {Tools: true},
+		`{"messages":[{"role":"user","content":"hi"}]}`:                                                         {},
+		`{"messages":[{"role":"user","content":"hi"}],"tools":[{"name":"a","input_schema":{"type":"object"}}]}`: {Tools: true},
 		`{"messages":[{"role":"user","content":"hi"},{"role":"assistant","tool_calls":[{"id":"a","name":"a","arguments":"{}"}]},{"role":"tool","tool_call_id":"a","content":""}]}`: {Tools: true},
 		`{"messages":[{"role":"user","content":[{"type":"image","url":"https://e.example/a.png"}]}]}`:                                                                              {Images: true},
 		`{"messages":[{"role":"user","content":[{"type":"text","text":"x"}]}]}`:                                                                                                    {},
@@ -147,11 +147,11 @@ func TestJSTrim(t *testing.T) {
 func TestJSStringify(t *testing.T) {
 	for in, want := range map[string]string{
 		` { "q" : "a" , "n" : [ 1.0 , 2e3 , -0 , {} , [] ] , "t" : true , "z" : null } `: `{"q":"a","n":[1,2000,0,{},[]],"t":true,"z":null}`,
-		`{"b":1,"a":{"y":"é\/\u0001"}}`:                                                  `{"b":1,"a":{"y":"é/\u0001"}}`,
-		`[]`:                                                                             `[]`,
-		`{"a":1,"a":2,"b":"\u00e9\u2028"}`:                                               "{\"a\":2,\"b\":\"\u00e9\u2028\"}",
-		`{"b":1,"10":2,"2":3,"01":4,"4294967295":5,"4294967294":6}`:                      `{"2":3,"10":2,"4294967294":6,"b":1,"01":4,"4294967295":5}`,
-		`{"a":[1.0,1e21,1E-7,0.000001,12345678901234567890]}`:                            `{"a":[1,1e+21,1e-7,0.000001,12345678901234567000]}`,
+		`{"b":1,"a":{"y":"é\/\u0001"}}`:    `{"b":1,"a":{"y":"é/\u0001"}}`,
+		`[]`:                               `[]`,
+		`{"a":1,"a":2,"b":"\u00e9\u2028"}`: "{\"a\":2,\"b\":\"\u00e9\u2028\"}",
+		`{"b":1,"10":2,"2":3,"01":4,"4294967295":5,"4294967294":6}`: `{"2":3,"10":2,"4294967294":6,"b":1,"01":4,"4294967295":5}`,
+		`{"a":[1.0,1e21,1E-7,0.000001,12345678901234567890]}`:       `{"a":[1,1e+21,1e-7,0.000001,12345678901234567000]}`,
 	} {
 		if got, err := JSStringify([]byte(in)); err != nil || got != want {
 			t.Errorf("%s: %s (%v), want %s", in, got, err, want)

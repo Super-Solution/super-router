@@ -10,6 +10,7 @@
 
 use std::collections::BTreeMap;
 use std::fmt;
+use std::sync::OnceLock;
 
 use num_bigint::BigInt;
 use num_integer::Integer;
@@ -45,7 +46,22 @@ pub struct RouterError {
     pub message: Option<Box<str>>,
 }
 
+/// The standard `(message, hint)` of an error code.
+pub fn error_help(code: &str) -> (&'static str, &'static str) {
+    // errors.json is copied from conformance/errors.v1.json by scripts/export-errors.mjs.
+    static TABLE: OnceLock<Value> = OnceLock::new();
+    let table: &'static Value = TABLE.get_or_init(|| serde_json::from_str(include_str!("errors.json")).unwrap_or(Value::Null));
+    let text = table["codes"].get(code).unwrap_or(&table["fallback"]);
+    (text["message"].as_str().unwrap_or_default(), text["hint"].as_str().unwrap_or_default())
+}
+
 impl RouterError {
+    /// What the error means and what to do next: the `message` and `hint` of an error body.
+    pub fn help(&self) -> (&str, &'static str) {
+        let (message, hint) = error_help(&self.code);
+        (self.message.as_deref().unwrap_or(message), hint)
+    }
+
     pub fn new(code: impl Into<String>, status: u16) -> Self {
         Self { code: code.into(), status, retryable: false, details: None, message: None }
     }

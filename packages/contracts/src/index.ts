@@ -1,3 +1,4 @@
+import { ERROR_HELP, UNKNOWN_ERROR_HELP } from "./errors.generated.js";
 import { z } from "zod";
 export { z };
 export const atoms = z.string().regex(/^(0|[1-9][0-9]{0,29})$/);
@@ -534,6 +535,12 @@ export interface Provider {
     offering: Offering,
     signal: AbortSignal,
   ): AsyncIterable<ProviderEvent>;
+}
+/** What an error code means and what to do next: the `message` and `hint` of an error body. */
+export function errorHelp(code: string): { message: string; hint: string } {
+  return Object.hasOwn(ERROR_HELP, code)
+    ? ERROR_HELP[code]!
+    : UNKNOWN_ERROR_HELP;
 }
 export class RouterError extends Error {
   request_id?: string;

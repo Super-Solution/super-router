@@ -8,6 +8,8 @@ React components over a SuperRouter billing backend: `PricingTable`, `CreditBala
 npm install @supersolutions/super-router-ui
 ```
 
+ESM only: from CommonJS, `require()` fails with `ERR_PACKAGE_PATH_NOT_EXPORTED`; use `import`, or `await import('@supersolutions/super-router-ui')`.
+
 ```ts
 import { PricingTable, createBillingClient } from "@supersolutions/super-router-ui";
 ```

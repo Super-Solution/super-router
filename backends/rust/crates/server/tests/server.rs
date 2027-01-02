@@ -463,7 +463,8 @@ async fn a_failure_after_the_stream_opened_is_its_last_event() {
     let (kind, data) = seen.last().unwrap();
     assert_eq!(kind, "request.failed");
     assert_eq!(data["type"], "request.failed");
-    assert_eq!(data["error"], json!({"code": "execution_unknown"}));
+    assert_eq!(data["error"]["code"], "execution_unknown");
+    assert!(data["error"]["hint"].as_str().is_some_and(|h| !h.is_empty()));
     assert_eq!(data["request_id"], res.header("x-request-id"));
     assert!(!String::from_utf8_lossy(&res.body).contains("10.0.0.7"), "internal detail leaked into the stream");
 }
@@ -482,13 +483,13 @@ async fn failures_after_reservation_name_the_request_and_internal_ones_stay_inte
     g.flaky.fail_get_service.store(true, Ordering::SeqCst);
     let res = g.call("POST", "/v1/inferences", "owner-key", "k1", &body("")).await;
     assert_eq!(res.status, StatusCode::INTERNAL_SERVER_ERROR);
-    assert_eq!(res.json(), json!({"error": {"code": "internal_error", "retryable": false}}));
+    assert_eq!(res.json(), internal_error_body());
     assert!(!String::from_utf8_lossy(&res.body).contains("10.0.0.7"));
 
     // Routes that call the store directly map an internal failure the same way.
     let res = g.call("POST", "/v1/admin/routing/dry-run", "owner-key", "r1", &body("")).await;
     assert_eq!(res.status, StatusCode::INTERNAL_SERVER_ERROR);
-    assert_eq!(res.json(), json!({"error": {"code": "internal_error", "retryable": false}}));
+    assert_eq!(res.json(), internal_error_body());
 }
 
 #[tokio::test]
@@ -724,4 +725,13 @@ async fn it_mounts_under_a_prefix() {
     let app = axum::Router::new().nest("/router", f.app.clone());
     let res = collect(app.oneshot(request("GET", "/router/v1/services", "owner-key", "", "")).await.unwrap()).await;
     assert_eq!(res.status, StatusCode::OK);
+}
+
+fn internal_error_body() -> serde_json::Value {
+    json!({"error": {
+        "code": "internal_error",
+        "message": "The server failed to handle the request.",
+        "hint": "Retry once. If it repeats, report it with request_id.",
+        "retryable": false
+    }})
 }

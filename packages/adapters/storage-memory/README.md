@@ -8,6 +8,8 @@ The reference `Store`. It follows the same `conformance/dataplane.v1.json` scena
 npm install @supersolutions/super-router-storage-memory
 ```
 
+ESM only: from CommonJS, `require()` fails with `ERR_PACKAGE_PATH_NOT_EXPORTED`; use `import`, or `await import('@supersolutions/super-router-storage-memory')`.
+
 ```ts
 import { MemoryStore } from "@supersolutions/super-router-storage-memory";
 

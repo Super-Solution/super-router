@@ -8,6 +8,8 @@ An `OpenAIProvider` for the Responses API with streaming, usage normalised to Su
 npm install @supersolutions/super-router-provider-openai
 ```
 
+ESM only: from CommonJS, `require()` fails with `ERR_PACKAGE_PATH_NOT_EXPORTED`; use `import`, or `await import('@supersolutions/super-router-provider-openai')`.
+
 ```ts
 import { OpenAIProvider } from "@supersolutions/super-router-provider-openai";
 ```

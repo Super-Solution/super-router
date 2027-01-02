@@ -4,6 +4,9 @@
   "description": "Runtime schemas (zod), types, errors and the SSE parser of SuperRouter.",
   "license": "Apache-2.0",
   "type": "module",
+  "engines": {
+    "node": ">=22.12"
+  },
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",

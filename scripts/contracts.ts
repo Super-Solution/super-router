@@ -39,19 +39,20 @@ const idem = {
   required: true,
   schema: { type: "string", minLength: 1, maxLength: 200 },
 };
-// The error body of every non-2xx answer (docs/API_SPEC.md section 5). `message` appears only when the server has a
-// readable explanation (an unsupported reasoning effort, thinking's sampling and forced tool choice limits, an
-// unsupported_parameter); `details` only with structured facts.
+// The error body of every non-2xx answer (docs/API_SPEC.md section 5).
+// `message` says what happened and `hint` what to do next (texts per code: conformance/errors.v1.json);
+// `details` only with structured facts.
 const errorBody = {
   type: "object",
   required: ["error"],
   properties: {
     error: {
       type: "object",
-      required: ["code", "retryable"],
+      required: ["code", "message", "hint", "retryable"],
       properties: {
         code: { type: "string" },
         message: { type: "string" },
+        hint: { type: "string" },
         retryable: { type: "boolean" },
         request_id: { type: "string" },
         details: {
@@ -491,6 +492,55 @@ for (const [path, description] of [
       responses: { "200": { description }, ...errors },
     },
   };
+paths["/v1/me"] = {
+  get: {
+    operationId: "getMe",
+    responses: {
+      "200": {
+        description:
+          "What the presented key may do: key_id, customer_id (set for a customer key), scopes and service_ids.",
+        content: {
+          "application/json": {
+            schema: {
+              type: "object",
+              required: ["key_id", "customer_id", "scopes", "service_ids"],
+              properties: {
+                key_id: { type: ["string", "null"] },
+                customer_id: { type: ["string", "null"] },
+                scopes: { type: "array", items: { type: "string" } },
+                service_ids: {
+                  type: ["array", "null"],
+                  items: { type: "string" },
+                },
+              },
+            },
+          },
+        },
+      },
+      ...errors,
+    },
+  },
+};
+paths["/v1/admin/requests"] = {
+  get: {
+    operationId: "listRecentRequests",
+    parameters: [
+      {
+        name: "limit",
+        in: "query",
+        schema: { type: "integer", minimum: 1, maximum: 200, default: 50 },
+      },
+      { name: "customer_id", in: "query", schema: { type: "string" } },
+    ],
+    responses: {
+      "200": {
+        description:
+          "Newest requests with their attempts and settled amounts (operations:read). No prompts or answers.",
+      },
+      ...errors,
+    },
+  },
+};
 paths["/v1/integrations/payments/{id}/events"] = {
   post: {
     operationId: "sandboxPaymentEvent",

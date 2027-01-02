@@ -20,9 +20,11 @@ from typing import Any, Protocol
 
 from .pricing import MEDIA_KEYS, RouterError
 
-# The largest output one model call may be asked for (wide enough for 128,000-token models) and the longest a request
-# may run, in milliseconds. Same numbers in every backend (conformance/contracts.v1.json).
-MAX_OUTPUT_TOKENS = 131072
+# The largest output one model call may be asked for (also what an omitted max_output_tokens on a Service or an
+# offering means: no cap of its own), what such an offering counts as when a call names no limit, and the longest a
+# request may run in milliseconds. Same numbers in every backend (conformance/contracts.v1.json).
+MAX_OUTPUT_TOKENS = 1_000_000
+DEFAULT_OUTPUT_TOKENS = 65_536
 MAX_TIMEOUT_MS = 600000
 
 KIND_METER = {"image": "images", "video": "video_ms", "audio": "audio_ms", "task": "tasks"}
@@ -200,10 +202,10 @@ _OFFERING_REQUIRED = (
     "enabled",
     "source",
     "max_input_tokens",
-    "max_output_tokens",
     "price",
 )
 _OFFERING_OPTIONAL = (
+    "max_output_tokens",
     "task_kind",
     "max_usage",
     "labels",
@@ -260,7 +262,7 @@ def _offering(value: Any) -> Json:
         "enabled": _bool(obj["enabled"]),
         "source": obj["source"],
         "max_input_tokens": _int(obj["max_input_tokens"], 1, 1_000_000),
-        "max_output_tokens": _int(obj["max_output_tokens"], 1, MAX_OUTPUT_TOKENS),
+        "max_output_tokens": _int(obj.get("max_output_tokens", MAX_OUTPUT_TOKENS), 1, MAX_OUTPUT_TOKENS),
         "price": _price(obj["price"]),
     }
     if out["source"] not in ("platform", "byok"):
@@ -296,12 +298,12 @@ _SERVICE_REQUIRED = (
     "price",
     "max_attempts",
     "max_provider_cost",
-    "max_output_tokens",
     "weights",
     "cost_scale",
     "latency_scale_ms",
 )
 _SERVICE_OPTIONAL = (
+    "max_output_tokens",
     "task_kind",
     "model",
     "tier",
@@ -310,6 +312,19 @@ _SERVICE_OPTIONAL = (
     "requires_subscription",
     "unknown_score",
 )
+
+
+def default_output_tokens(service: Json) -> int:
+    """The output limit a call that names none gets: the Service's own cap, lowered to the most any enabled offering
+    takes (one that sets none counts as ``DEFAULT_OUTPUT_TOKENS``), so leaving the limit out is never refused."""
+    offerings = [*service["offerings"], *service.get("downgrade_policy", {}).get("offerings", [])]
+    caps = [
+        DEFAULT_OUTPUT_TOKENS if o["max_output_tokens"] == MAX_OUTPUT_TOKENS else o["max_output_tokens"]
+        for o in offerings
+        if o["enabled"]
+    ]
+    cap = int(service["max_output_tokens"])
+    return min(cap, int(max(caps))) if caps else cap
 
 
 def _service(value: Any) -> Json:
@@ -326,7 +341,7 @@ def _service(value: Any) -> Json:
         "price": _price(obj["price"]),
         "max_attempts": _int(obj["max_attempts"], 1, 5),
         "max_provider_cost": _atoms(obj["max_provider_cost"]),
-        "max_output_tokens": _int(obj["max_output_tokens"], 1, MAX_OUTPUT_TOKENS),
+        "max_output_tokens": _int(obj.get("max_output_tokens", MAX_OUTPUT_TOKENS), 1, MAX_OUTPUT_TOKENS),
         "weights": weights,
         "cost_scale": _atoms(obj["cost_scale"]),
         "latency_scale_ms": _number(obj["latency_scale_ms"]),

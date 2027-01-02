@@ -8,6 +8,8 @@ The shared vocabulary of SuperRouter: the request and service schemas (`Invocati
 npm install @supersolutions/super-router-contracts
 ```
 
+ESM only: from CommonJS, `require()` fails with `ERR_PACKAGE_PATH_NOT_EXPORTED`; use `import`, or `await import('@supersolutions/super-router-contracts')`.
+
 ```ts
 import { Invocation, Service, classifyFailure } from "@supersolutions/super-router-contracts";
 

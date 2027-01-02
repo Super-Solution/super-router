@@ -328,7 +328,9 @@ async fn the_rate_limit_counts_each_client_behind_the_trusted_proxy() {
     let refused = get("/v1/services", "203.0.113.1").await.unwrap();
     assert_eq!(refused.status(), 429);
     assert_eq!(refused.headers()["retry-after"], "30");
-    assert_eq!(refused.json::<Value>().await.unwrap(), json!({"error": {"code": "rate_limited", "retryable": true}}));
+    let body = refused.json::<Value>().await.unwrap();
+    assert_eq!((body["error"]["code"].as_str(), body["error"]["retryable"].as_bool()), (Some("rate_limited"), Some(true)));
+    assert!(body["error"]["hint"].as_str().is_some_and(|h| !h.is_empty()));
     assert_eq!(get("/v1/services", "203.0.113.2").await.unwrap().status(), 401);
     for _ in 0..3 {
         assert_eq!(get("/healthz", "203.0.113.1").await.unwrap().status(), 200);
