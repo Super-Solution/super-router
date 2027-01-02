@@ -90,14 +90,14 @@ export const ToolCall = z
   .object({
     id: toolCallId,
     name: toolName,
-    arguments: z.string().max(256000).refine(isJsonObject),
+    arguments: z.string().refine(isJsonObject),
   })
   .strict();
 export type ToolCall = z.infer<typeof ToolCall>;
 export const Tool = z
   .object({
     name: toolName,
-    description: z.string().min(1).max(4096).optional(),
+    description: z.string().min(1).optional(),
     input_schema: z
       .record(z.string(), z.unknown())
       .refine((s) => s.type === "object" && jsonDepth(s, 32)),
@@ -111,7 +111,6 @@ export const ToolChoice = z.union([
 export type ToolChoice = z.infer<typeof ToolChoice>;
 const imageUrl = z
   .string()
-  .max(3_000_000)
   .refine(
     (url) =>
       /^data:image\/(png|jpeg|gif|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(
@@ -121,7 +120,10 @@ const imageUrl = z
   );
 export const ContentPart = z.union([
   z
-    .object({ type: z.literal("text"), text: z.string().min(1).max(32000) })
+    .object({
+      type: z.literal("text"),
+      text: z.string().min(1),
+    })
     .strict(),
   z
     .object({
@@ -136,27 +138,27 @@ export const InputMessage = z.union([
   z
     .object({
       role: z.enum(["system", "user", "assistant"]),
-      content: z.string().min(1).max(32000),
+      content: z.string().min(1),
     })
     .strict(),
   z
     .object({
       role: z.literal("user"),
-      content: z.array(ContentPart).min(1).max(32),
+      content: z.array(ContentPart).min(1),
     })
     .strict(),
   z
     .object({
       role: z.literal("assistant"),
-      content: z.string().min(1).max(32000).optional(),
-      tool_calls: z.array(ToolCall).min(1).max(64),
+      content: z.string().min(1).optional(),
+      tool_calls: z.array(ToolCall).min(1),
     })
     .strict(),
   z
     .object({
       role: z.literal("tool"),
       tool_call_id: toolCallId,
-      content: z.string().max(256000),
+      content: z.string(),
       is_error: z.boolean().optional(),
     })
     .strict(),
@@ -281,12 +283,12 @@ export const Invocation = z
     payer_mode: z.literal("developer").default("developer"),
     input: z
       .object({
-        messages: z.array(InputMessage).max(100).default([]),
+        messages: z.array(InputMessage).default([]),
         // No defaults here: a request without tools must keep its exact canonical form and idempotency digest.
-        tools: z.array(Tool).min(1).max(64).optional(),
+        tools: z.array(Tool).min(1).optional(),
         tool_choice: ToolChoice.optional(),
         task: z
-          .object({ kind: TaskKind, prompt: z.string().min(1).max(32000) })
+          .object({ kind: TaskKind, prompt: z.string().min(1) })
           .strict()
           .optional(),
       })

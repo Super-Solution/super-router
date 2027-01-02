@@ -297,7 +297,7 @@ func TestInferenceBodiesHaveTheirOwnLimit(t *testing.T) {
 		raw, _ := io.ReadAll(accepted.Body)
 		t.Fatalf("accepted %d %s", accepted.StatusCode, raw)
 	}
-	if refused := f.post(t, `{"pad":"`+strings.Repeat("x", 4_000_001)+`"}`, ""); refused.StatusCode != 413 {
+	if refused := f.post(t, `{"pad":"`+strings.Repeat("x", server.MaxInferenceBodyBytes+1)+`"}`, ""); refused.StatusCode != 413 {
 		t.Errorf("refused %d", refused.StatusCode)
 	}
 	req, _ := http.NewRequest(http.MethodPost, f.srv.URL+"/v1/admin/credits/grants", strings.NewReader(`{"pad":"`+strings.Repeat("x", server.MaxBodyBytes)+`"}`))

@@ -339,6 +339,9 @@ invocation("100 messages", (i) => {
 invocation("content 32000 UTF-16 units", (i) => {
   i.input.messages = [{ role: "user", content: "a".repeat(32000) }];
 });
+invocation("content 32001 units", (i) => {
+  i.input.messages = [{ role: "user", content: "a".repeat(32001) }];
+});
 invocation("content 16000 emoji (32000 units)", (i) => {
   i.input.messages = [{ role: "user", content: "😀".repeat(16000) }];
 });
@@ -394,14 +397,14 @@ const invocationMutations: Record<string, (s: Json) => unknown> = {
   "limits missing": (i: Json) => delete i.limits,
   "input null": (i: Json) => (i.input = null),
   "empty content": (i: Json) => (i.input.messages[0].content = ""),
-  "content 32001 units": (i: Json) =>
-    (i.input.messages[0].content = "a".repeat(32001)),
-  "content 16001 emoji": (i: Json) =>
-    (i.input.messages[0].content = "😀".repeat(16001)),
+  "content 256001 units": (i: Json) =>
+    (i.input.messages[0].content = "a".repeat(256001)),
+  "task prompt 16001 emoji": (i: Json) =>
+    (i.input = { task: { kind: "image", prompt: "😀".repeat(16001) } }),
   "role tool": (i: Json) => (i.input.messages[0].role = "tool"),
   "message extra key": (i: Json) => (i.input.messages[0].name = "x"),
-  "101 messages": (i: Json) => {
-    i.input.messages = Array.from({ length: 101 }, () => ({
+  "2001 messages": (i: Json) => {
+    i.input.messages = Array.from({ length: 2001 }, () => ({
       role: "user",
       content: "x",
     }));
@@ -496,17 +499,25 @@ const merge = (kind: "service" | "invocation", fresh: Json[]) => {
   );
   return [...fresh, ...extras];
 };
-const document = (service: Json[], invocation: Json[]) =>
-  JSON.stringify(
-    {
-      version: 1,
-      description: previousRoot.description,
-      service,
-      invocation,
-    },
-    null,
-    1,
-  ) + "\n";
+const document = (service: Json[], invocation: Json[]) => {
+  // A very long array goes on one line, so that a case about a limit does not add thousands of lines.
+  const long: string[] = [];
+  return (
+    JSON.stringify(
+      {
+        version: 1,
+        description: previousRoot.description,
+        service,
+        invocation,
+      },
+      (_, value) =>
+        Array.isArray(value) && value.length > 500
+          ? `@@long${long.push(JSON.stringify(value)) - 1}@@`
+          : value,
+      1,
+    ).replace(/"@@long(\d+)@@"/g, (_, i) => long[Number(i)]!) + "\n"
+  );
+};
 writeFileSync(rootUrl, document(services, invocations));
 writeFileSync(
   rustUrl,

@@ -135,8 +135,8 @@ def _number(value: Any) -> float | int:
     return value
 
 
-def _string(value: Any, low: int = 0, high: int = 10**9) -> str:
-    if not isinstance(value, str) or not low <= len(value) <= high:
+def _string(value: Any, low: int = 0, high: int | None = None) -> str:
+    if not isinstance(value, str) or len(value) < low or high is not None and len(value) > high:
         raise _fail()
     return value
 
@@ -160,8 +160,8 @@ def _bool(value: Any) -> bool:
     return value
 
 
-def _list(value: Any, low: int = 0, high: int = 10**9) -> list[Any]:
-    if not isinstance(value, list) or not low <= len(value) <= high:
+def _list(value: Any, low: int = 0, high: int | None = None) -> list[Any]:
+    if not isinstance(value, list) or len(value) < low or high is not None and len(value) > high:
         raise _fail()
     return value
 
@@ -439,15 +439,15 @@ def _invocation(value: Any) -> Json:
     )
     inp = _object(obj["input"], (), ("messages", "task"))
     messages = []
-    for m in _list(inp.get("messages", []), 0, 100):
+    for m in _list(inp.get("messages", [])):
         message = _object(m, ("role", "content"))
         if message["role"] not in ("system", "user", "assistant"):
             raise _fail()
-        messages.append({"role": message["role"], "content": _string(message["content"], 1, 32000)})
+        messages.append({"role": message["role"], "content": _string(message["content"], 1)})
     parsed_input: Json = {"messages": messages}
     if "task" in inp:
         task = _object(inp["task"], ("kind", "prompt"))
-        parsed_input["task"] = {"kind": _task_kind(task["kind"]), "prompt": _string(task["prompt"], 1, 32000)}
+        parsed_input["task"] = {"kind": _task_kind(task["kind"]), "prompt": _string(task["prompt"], 1)}
     limits = _object(obj["limits"], (), ("max_output_tokens", "max_usage", "timeout_ms", "max_charge"))
     parsed_limits: Json = {
         "max_output_tokens": _int(limits.get("max_output_tokens", 1), 1, MAX_OUTPUT_TOKENS),

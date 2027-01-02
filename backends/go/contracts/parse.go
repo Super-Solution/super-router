@@ -567,10 +567,10 @@ func validInvocation(in *Invocation) bool {
 		return false
 	}
 	// Each message's own shape is checked as it is decoded (Message.UnmarshalJSON).
-	if in.Input.Messages == nil || len(in.Input.Messages) > 100 || !validToolUse(in) {
+	if in.Input.Messages == nil || !validToolUse(in) {
 		return false
 	}
-	if t := in.Input.Task; t != nil && (!isTaskKind(t.Kind) || !validContent(t.Prompt) ||
+	if t := in.Input.Task; t != nil && (!isTaskKind(t.Kind) || t.Prompt == "" ||
 		t.Meter != "" && !pricing.ValidUnitName(t.Meter) && !isMedia(t.Meter)) {
 		return false
 	}
@@ -631,8 +631,6 @@ func validRejects(r *[]string) bool {
 	}
 	return true
 }
-
-func validContent(s string) bool { n := length(s); return n >= 1 && n <= 32000 }
 
 // Valid reports whether every meter is a non-negative safe integer, as the reference requires of provider usage.
 func (m Meters) Valid() bool {

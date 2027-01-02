@@ -63,9 +63,6 @@ fn integral_numbers(v: &mut Value) {
     }
 }
 
-/// Where a document holds a nested object. `serde` fills a struct from a JSON array too (field by field, in order),
-/// which the reference refuses, so these are checked before decoding. `[]` walks the items of an array and `*` the
-/// values of an object.
 const SERVICE_OBJECTS: &[&str] = &[
     "price",
     "price.media.*",
@@ -263,10 +260,6 @@ pub fn parse_service(data: &[u8]) -> Result<Service, RouterError> {
     }
 }
 
-fn valid_content(s: &str) -> bool {
-    in_range(s, 1, 32_000)
-}
-
 fn valid_schema_name(s: &str) -> bool {
     (1..=64).contains(&s.len()) && s.bytes().all(|c| c.is_ascii_alphanumeric() || c == b'_' || c == b'-')
 }
@@ -307,16 +300,13 @@ fn valid_invocation(i: &Invocation) -> bool {
     if i.service_version.is_some_and(|v| !(1..=MAX_SAFE).contains(&v)) {
         return false;
     }
-    if i.input.messages.len() > 100 {
-        return false;
-    }
     // Each message's own shape is checked as it is decoded (`Message`'s `Deserialize`).
     if !crate::tools::valid_tool_use(i) {
         return false;
     }
     if let Some(t) = &i.input.task {
         let meter_ok = t.meter.is_empty() || valid_unit_name(&t.meter) || is_media(&t.meter);
-        if kind_meter(&t.kind).is_none() || !valid_content(&t.prompt) || !meter_ok {
+        if kind_meter(&t.kind).is_none() || t.prompt.is_empty() || !meter_ok {
             return false;
         }
     }

@@ -120,7 +120,7 @@ func (p *ContentPart) UnmarshalJSON(data []byte) error {
 			Type string `json:"type"`
 			Text string `json:"text"`
 		}
-		if strictDecode(data, &t) != nil || !validContent(t.Text) {
+		if strictDecode(data, &t) != nil || t.Text == "" {
 			return errInvalid
 		}
 		*p = ContentPart{Type: "text", Text: t.Text}
@@ -201,9 +201,9 @@ func (m *Message) UnmarshalJSON(data []byte) error {
 		}
 		return true
 	}
-	text := func(raw json.RawMessage, max int) (string, bool) {
+	text := func(raw json.RawMessage) (string, bool) {
 		var s string
-		if raw == nil || json.Unmarshal(raw, &s) != nil || length(s) > max {
+		if raw == nil || json.Unmarshal(raw, &s) != nil {
 			return "", false
 		}
 		return s, true
@@ -216,7 +216,7 @@ func (m *Message) UnmarshalJSON(data []byte) error {
 				return errInvalid
 			}
 			if raw, ok := fields["content"]; ok {
-				s, ok := text(raw, 32000)
+				s, ok := text(raw)
 				if !ok || s == "" {
 					return errInvalid
 				}
@@ -224,7 +224,7 @@ func (m *Message) UnmarshalJSON(data []byte) error {
 			}
 			dec := json.NewDecoder(bytes.NewReader(fields["tool_calls"]))
 			dec.DisallowUnknownFields()
-			if dec.Decode(&out.ToolCalls) != nil || len(out.ToolCalls) < 1 || len(out.ToolCalls) > 64 || !ExactFieldNames(fields["tool_calls"], &out.ToolCalls) {
+			if dec.Decode(&out.ToolCalls) != nil || len(out.ToolCalls) < 1 || !ExactFieldNames(fields["tool_calls"], &out.ToolCalls) {
 				return errInvalid
 			}
 			// A signature must be a string when it is present: null or an empty string is not "no signature".
@@ -233,7 +233,7 @@ func (m *Message) UnmarshalJSON(data []byte) error {
 				return errInvalid
 			}
 			for i, c := range out.ToolCalls {
-				if !toolCallIDRe.MatchString(c.ID) || !toolNameRe.MatchString(c.Name) || length(c.Arguments) > 256000 || !isJSONObject(c.Arguments) {
+				if !toolCallIDRe.MatchString(c.ID) || !toolNameRe.MatchString(c.Name) || !isJSONObject(c.Arguments) {
 					return errInvalid
 				}
 				if _, present := rawCalls[i]["signature"]; present && !ValidSignature(c.Signature) {
@@ -246,14 +246,14 @@ func (m *Message) UnmarshalJSON(data []byte) error {
 		if !ok || !only("role", "content") {
 			return errInvalid
 		}
-		if s, ok := text(raw, 32000); ok {
+		if s, ok := text(raw); ok {
 			if s == "" {
 				return errInvalid
 			}
 			out.Content = s
 			break
 		}
-		if role != "user" || json.Unmarshal(raw, &out.Parts) != nil || out.Parts == nil || len(out.Parts) < 1 || len(out.Parts) > 32 {
+		if role != "user" || json.Unmarshal(raw, &out.Parts) != nil || out.Parts == nil || len(out.Parts) < 1 {
 			return errInvalid
 		}
 	case "tool":
@@ -263,7 +263,7 @@ func (m *Message) UnmarshalJSON(data []byte) error {
 		if json.Unmarshal(fields["tool_call_id"], &out.ToolCallID) != nil || !toolCallIDRe.MatchString(out.ToolCallID) {
 			return errInvalid
 		}
-		s, ok := text(fields["content"], 256000)
+		s, ok := text(fields["content"])
 		if !ok {
 			return errInvalid
 		}
@@ -356,9 +356,6 @@ var (
 )
 
 func validImageURL(u string) bool {
-	if length(u) > 3_000_000 {
-		return false
-	}
 	return dataImageRe.MatchString(u) || utf16Length(u) <= 4096 && httpsImageRe.MatchString(u)
 }
 
@@ -417,7 +414,7 @@ func validTool(t Tool) bool {
 	if !toolNameRe.MatchString(t.Name) || t.InputSchema == nil {
 		return false
 	}
-	if d := t.Description; d != nil && (length(*d) < 1 || length(*d) > 4096) {
+	if d := t.Description; d != nil && *d == "" {
 		return false
 	}
 	kind, _ := t.InputSchema["type"].(string)
@@ -428,7 +425,7 @@ func validTool(t Tool) bool {
 // one, no tools on a task, and every tool result answering an earlier, still open call of the step before it.
 func validToolUse(in *Invocation) bool {
 	tools, choice := in.Input.Tools, in.Input.ToolChoice
-	if tools != nil && (len(tools) < 1 || len(tools) > 64) {
+	if tools != nil && len(tools) < 1 {
 		return false
 	}
 	names := map[string]bool{}

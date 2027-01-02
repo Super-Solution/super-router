@@ -90,7 +90,8 @@ assistant `tool_calls`, `role: "tool"` results, image parts and several system m
 A provider says what it can carry through `contracts.CapableProvider`; an invocation that needs tools or images and
 finds no capable offering is refused with `422 unsupported_capability` before anything is reserved. Once a call has
 started streaming it is output, so a later failure is partial and never falls back. `/v1/inferences` and the routing
-dry run accept bodies up to 4 MB (read after authentication); other routes keep 256 KB. `conformance/tools.v1.json`
+dry run accept bodies up to 10 MiB by default (`SUPERROUTER_MAX_BODY_BYTES`, or `Options.MaxInferenceBodyBytes`; read after
+authentication); other routes keep 256 KB. `conformance/tools.v1.json`
 pins the parsing, the canonical JSON and the OpenAI and Anthropic mappings, and `SUPERROUTER_MOCK=1` also registers a
 scripted `mock-tools` provider for demos.
 

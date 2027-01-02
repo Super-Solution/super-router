@@ -141,9 +141,9 @@ invocation("several system messages", {
     user,
   ],
 });
-invocation("64 tools", {
+invocation("256 tools", {
   messages: [user],
-  tools: Array.from({ length: 64 }, (_, i) => ({
+  tools: Array.from({ length: 256 }, (_, i) => ({
     name: "t" + i,
     input_schema: { type: "object" },
   })),
@@ -262,16 +262,47 @@ invocation("tools with stream", { messages: [user], tools: [lookup] }, (v) => {
   v.stream = true;
 });
 
+// Counts and lengths are not capped: the request body limit bounds the bytes.
+invocation("257 tools", {
+  messages: [user],
+  tools: Array.from({ length: 257 }, (_, i) => ({
+    name: "t" + i,
+    input_schema: { type: "object" },
+  })),
+});
+invocation("description 4097", {
+  messages: [user],
+  tools: [{ ...lookup, description: "d".repeat(4097) }],
+});
+invocation("65 tool calls", {
+  messages: [
+    user,
+    {
+      role: "assistant",
+      tool_calls: Array.from({ length: 65 }, (_, i) => ({
+        id: "c" + i,
+        name: "lookup",
+        arguments: "{}",
+      })),
+    },
+    ...Array.from({ length: 65 }, (_, i) => result("c" + i)),
+  ],
+});
+invocation("33 parts", {
+  messages: [
+    {
+      role: "user",
+      content: Array.from({ length: 33 }, () => ({
+        type: "text",
+        text: "x",
+      })),
+    },
+  ],
+});
+
 // Refused.
 const refused: Record<string, Json> = {
   "empty tools": { messages: [user], tools: [] },
-  "65 tools": {
-    messages: [user],
-    tools: Array.from({ length: 65 }, (_, i) => ({
-      name: "t" + i,
-      input_schema: { type: "object" },
-    })),
-  },
   "duplicate tool": { messages: [user], tools: [lookup, lookup] },
   "bad tool name": { messages: [user], tools: [{ ...lookup, name: "a b" }] },
   "tool name 65 characters": {
@@ -281,10 +312,6 @@ const refused: Record<string, Json> = {
   "empty description": {
     messages: [user],
     tools: [{ ...lookup, description: "" }],
-  },
-  "description 4097": {
-    messages: [user],
-    tools: [{ ...lookup, description: "d".repeat(4097) }],
   },
   "tool extra key": { messages: [user], tools: [{ ...lookup, strict: true }] },
   "tool without schema": {
@@ -352,20 +379,6 @@ const refused: Record<string, Json> = {
   },
   "empty tool calls": {
     messages: [user, { role: "assistant", tool_calls: [] }],
-  },
-  "65 tool calls": {
-    messages: [
-      user,
-      {
-        role: "assistant",
-        tool_calls: Array.from({ length: 65 }, (_, i) => ({
-          id: "c" + i,
-          name: "lookup",
-          arguments: "{}",
-        })),
-      },
-      ...Array.from({ length: 65 }, (_, i) => result("c" + i)),
-    ],
   },
   "assistant empty content with calls": {
     messages: [
@@ -439,23 +452,12 @@ const refused: Record<string, Json> = {
     ],
   },
   "empty parts": { messages: [{ role: "user", content: [] }] },
-  "33 parts": {
-    messages: [
-      {
-        role: "user",
-        content: Array.from({ length: 33 }, () => ({
-          type: "text",
-          text: "x",
-        })),
-      },
-    ],
-  },
   "empty text part": {
     messages: [{ role: "user", content: [{ type: "text", text: "" }] }],
   },
-  "text part 32001": {
+  "text part 256001": {
     messages: [
-      { role: "user", content: [{ type: "text", text: "x".repeat(32001) }] },
+      { role: "user", content: [{ type: "text", text: "x".repeat(256001) }] },
     ],
   },
   "image over http": {

@@ -86,3 +86,16 @@ func healthPolicy(getenv func(string) string) (*routing.HealthPolicy, error) {
 	}
 	return &policy, nil
 }
+
+// maxBodyBytes reads SUPERROUTER_MAX_BODY_BYTES, the largest inference body. Unset means the server's default.
+func maxBodyBytes(getenv func(string) string) (int64, error) {
+	raw := getenv("SUPERROUTER_MAX_BODY_BYTES")
+	if raw == "" {
+		return 0, nil
+	}
+	n, err := strconv.ParseInt(raw, 10, 64)
+	if err != nil || n < 256_000 || n > 64<<20 {
+		return 0, errors.New("SUPERROUTER_MAX_BODY_BYTES must be an integer from 256000 to 67108864")
+	}
+	return n, nil
+}

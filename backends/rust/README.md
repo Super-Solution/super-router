@@ -46,7 +46,7 @@ backends/rust
   and never falls back. A call may carry an opaque `signature` (Gemini 3's `thoughtSignature`; Rust and Go only, the
   TypeScript reference does not know the key yet): it travels with the call and goes back unchanged on replay.
   `MockToolProvider` (`mock-tools` under `SUPERROUTER_MOCK=1`) scripts a tool call for demos.
-  Inference bodies may be up to 4 MB (`MAX_INFERENCE_BODY_BYTES`), other routes 256 KB.
+  Inference bodies may be up to 10 MiB by default (`SUPERROUTER_MAX_BODY_BYTES`, or `Options::max_inference_body_bytes`), other routes 256 KB.
 - **A refusal says whose fault it was.** `classify_failure(status, message)` returns a `FailureClass`: a failure that
   belongs to the offering (rejected key, retired model, empty account, blocked region, rate limit) is definitive and
   retryable, so the router tries the next offering; a refused request stops the call; a server error stays uncertain

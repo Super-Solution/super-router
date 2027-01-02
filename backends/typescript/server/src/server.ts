@@ -11,8 +11,17 @@ export function createRouterServer(
   store: DataStore,
   keys: { key: string; principal: Principal }[] | ControlPlane,
   mode: "cloud" | "self-host" = "self-host",
+  maxInferenceBodyBytes?: number,
 ) {
   return createServer(
-    nodeListener(createRouterHandler({ router, store, keys, mode })),
+    nodeListener(
+      createRouterHandler({
+        router,
+        store,
+        keys,
+        mode,
+        maxInferenceBodyBytes,
+      }),
+    ),
   );
 }

@@ -278,7 +278,6 @@
             "properties": {
               "messages": {
                 "default": [],
-                "maxItems": 100,
                 "type": "array",
                 "items": {
                   "anyOf": [
@@ -295,8 +294,7 @@
                         },
                         "content": {
                           "type": "string",
-                          "minLength": 1,
-                          "maxLength": 32000
+                          "minLength": 1
                         }
                       },
                       "required": [
@@ -314,7 +312,6 @@
                         },
                         "content": {
                           "minItems": 1,
-                          "maxItems": 32,
                           "type": "array",
                           "items": {
                             "anyOf": [
@@ -327,8 +324,7 @@
                                   },
                                   "text": {
                                     "type": "string",
-                                    "minLength": 1,
-                                    "maxLength": 32000
+                                    "minLength": 1
                                   }
                                 },
                                 "required": [
@@ -345,8 +341,7 @@
                                     "const": "image"
                                   },
                                   "url": {
-                                    "type": "string",
-                                    "maxLength": 3000000
+                                    "type": "string"
                                   },
                                   "detail": {
                                     "type": "string",
@@ -382,12 +377,10 @@
                         },
                         "content": {
                           "type": "string",
-                          "minLength": 1,
-                          "maxLength": 32000
+                          "minLength": 1
                         },
                         "tool_calls": {
                           "minItems": 1,
-                          "maxItems": 64,
                           "type": "array",
                           "items": {
                             "type": "object",
@@ -401,8 +394,7 @@
                                 "pattern": "^[a-zA-Z0-9_-]{1,64}$"
                               },
                               "arguments": {
-                                "type": "string",
-                                "maxLength": 256000
+                                "type": "string"
                               }
                             },
                             "required": [
@@ -432,8 +424,7 @@
                           "pattern": "^[a-zA-Z0-9_-]{1,128}$"
                         },
                         "content": {
-                          "type": "string",
-                          "maxLength": 256000
+                          "type": "string"
                         },
                         "is_error": {
                           "type": "boolean"
@@ -451,7 +442,6 @@
               },
               "tools": {
                 "minItems": 1,
-                "maxItems": 64,
                 "type": "array",
                 "items": {
                   "type": "object",
@@ -462,8 +452,7 @@
                     },
                     "description": {
                       "type": "string",
-                      "minLength": 1,
-                      "maxLength": 4096
+                      "minLength": 1
                     },
                     "input_schema": {
                       "type": "object",
@@ -519,8 +508,7 @@
                   },
                   "prompt": {
                     "type": "string",
-                    "minLength": 1,
-                    "maxLength": 32000
+                    "minLength": 1
                   }
                 },
                 "required": [
